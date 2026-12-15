@@ -29,24 +29,29 @@ Completed
 - Source registry seeded with the 8 official sources from the directive (status `NOT_IMPLEMENTED`).
 - Tests: 23 passing (DST-safe briefing hour, session tokens, cron auth, schema uniqueness constraints on PGlite, registry).
 
-In progress
-- Vercel project, environment variables, first deployment.
+- Vercel project `cabmunicipal` (team JPS Enterprise), production at https://cabmunicipal-jps-enterprise.vercel.app. Private Blob store `cabmunicipal-documents` connected.
 
-Blocked
+In progress
 - None.
 
+Blocked
+- Owner sign-in: the owner sets `ADMIN_PASSWORD` (sensitive) in Vercel, replacing the temporary verification password, then redeploys.
+- No `main` branch yet: production builds from the repository default branch (`claude/project-thread-0sl6jg`). Needs owner approval to create `main`.
+
 Outstanding defects
-- None known.
+- Fixed: a failed sign-in cleared the email field (React form reset), blocking the next attempt.
 
 Next implementation task
 - Phase 2: verify each source's access method and robots.txt, build adapters, monitoring cron, Blob storage of originals, text extraction, change detection and source health.
 
-Test evidence
-- See the latest deployment notes in the project thread.
+Test evidence (2026-12-15)
+- Local: `typecheck`, `lint`, 23/23 tests, `next build` all pass.
+- Vercel build runs `prisma migrate deploy` + seed: production DB shows migration `20261215000000_init` finished, 27 tables, 8 sources, 2 organizations, 4 areas.
+- Live checks (Playwright in a Vercel Sandbox against production): `/api/health` → `{"status":"ok","database":"ok"}`; `/sources` signed out → redirect to `/login?next=/sources`; wrong password → "Email or password is incorrect." and an audit row; correct password → signed in; Overview, Sources, Settings and Feed render (desktop 1440px and mobile 390px); unauthenticated `/api/*` → 401; security headers present.
 
 ## Phase checklist
 
-- [ ] 1 Foundation — deployed foundation
+- [x] 1 Foundation — deployed foundation (owner sign-in pending)
 - [ ] 2 Source Monitoring
 - [ ] 3 Intelligence Analysis
 - [ ] 4 Issue Lifecycle Tracking
