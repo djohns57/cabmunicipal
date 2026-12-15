@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans";
+@import "@fontsource-variable/source-serif-4";
+
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+
+  /* Ink: deep navy used for chrome and headings */
+  --color-ink-950: #0b1220;
+  --color-ink-900: #111a2e;
+  --color-ink-800: #1a2540;
+  --color-ink-700: #27345a;
+  --color-ink-400: #8090b5;
+  --color-ink-300: #a9b5d1;
+
+  /* Paper: warm neutral canvas */
+  --color-paper: #f7f6f2;
+  --color-rule: #e4e1d8;
+
+  /* Evidence classes: one hue each, used consistently */
+  --color-fact: #166534;
+  --color-fact-bg: #e8f3ec;
+  --color-proposal: #92400e;
+  --color-proposal-bg: #fbf0e1;
+  --color-analysis: #5b21b6;
+  --color-analysis-bg: #f0ebfa;
+  --color-unverified: #4b5563;
+  --color-unverified-bg: #eef0f2;
+
+  /* Priority */
+  --color-critical: #b91c1c;
+  --color-high: #c2410c;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink-950);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}

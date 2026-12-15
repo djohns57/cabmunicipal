@@ -1,0 +1,766 @@
+// Cabarrus Municipal Intelligence Platform — relational model.
+//
+// Rules this schema enforces (see AGENTS.md):
+// - Source evidence (Document, DocumentVersion, SourceCheck, Transcript) is
+//   append-only. Analysis (IntelligenceItem, Issue*) points at evidence; it
+//   never overwrites it.
+// - Every AI output records the model and prompt version that produced it.
+// - Uniqueness keys make scheduled jobs idempotent: retrying a run must not
+//   duplicate documents, intelligence items, alerts or emails.
+// - `isTest` separates integration-test rows from production intelligence.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum OrganizationType {
+  MUNICIPALITY
+  COUNTY
+  STATE_AGENCY
+  SCHOOL_DISTRICT
+  REGIONAL_BODY
+  UTILITY
+  NEWS_OUTLET
+  OTHER
+}
+
+enum AreaType {
+  TOWN
+  COUNTY
+  REGION
+  STATE
+}
+
+enum SourceCategory {
+  AGENDAS_MINUTES
+  PUBLIC_NOTICES
+  PRESS_RELEASES
+  MEETING_VIDEO
+  PLANNING_ZONING
+  EMERGENCY_ALERTS
+  BUDGET_FINANCE
+  TRANSPORTATION
+  UTILITIES
+  SCHOOLS
+  STATE_GOVERNMENT
+  NEWS
+  OTHER
+}
+
+enum RetrievalMethod {
+  RSS
+  API
+  HTML_LIST
+  HTML_PAGE
+  PDF_INDEX
+  VIDEO_INDEX
+  EMAIL_SUBSCRIPTION
+  MANUAL
+}
+
+enum Reliability {
+  OFFICIAL_PRIMARY
+  OFFICIAL_SECONDARY
+  REPUTABLE_NEWS
+  OTHER
+}
+
+// Whether monitoring actually runs. A source is only MONITORED once an
+// adapter exists and has recorded a successful check.
+enum MonitoringStatus {
+  NOT_IMPLEMENTED
+  MONITORED
+  DEGRADED
+  FAILING
+  DISABLED
+}
+
+enum CheckOutcome {
+  SUCCESS_NO_CHANGE
+  SUCCESS_CHANGED
+  FAILED
+  BLOCKED_BY_ROBOTS
+  INACCESSIBLE
+}
+
+enum DocumentKind {
+  AGENDA
+  AGENDA_PACKET
+  MINUTES
+  PUBLIC_NOTICE
+  PRESS_RELEASE
+  ORDINANCE
+  RESOLUTION
+  BUDGET
+  STAFF_REPORT
+  APPLICATION
+  WEB_PAGE
+  VIDEO
+  EMERGENCY_ALERT
+  NEWS_ARTICLE
+  OTHER
+}
+
+enum ExtractionStatus {
+  PENDING
+  EXTRACTED
+  PARTIAL
+  FAILED
+  UNSUPPORTED
+}
+
+enum MeetingBody {
+  TOWN_COUNCIL
+  COUNTY_COMMISSION
+  PLANNING_BOARD
+  BOARD_OF_ADJUSTMENT
+  SCHOOL_BOARD
+  OTHER
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  HELD
+  CANCELLED
+  POSTPONED
+  UNKNOWN
+}
+
+enum AgendaOutcome {
+  PENDING
+  APPROVED
+  APPROVED_AMENDED
+  REJECTED
+  DEFERRED
+  WITHDRAWN
+  TABLED
+  NO_ACTION
+  INFORMATIONAL
+  UNKNOWN
+}
+
+enum TranscriptStatus {
+  PENDING
+  COMPLETE
+  FAILED
+}
+
+enum IntelCategory {
+  TOWN_COUNCIL
+  COUNTY_COMMISSION
+  ZONING_LAND_USE
+  PUBLIC_HEARINGS
+  DEVELOPMENT
+  TRANSPORTATION
+  UTILITIES_INFRASTRUCTURE
+  BUDGET_FINANCE
+  PUBLIC_SAFETY
+  ADMINISTRATION
+  SCHOOLS
+  ECONOMIC_DEVELOPMENT
+  REGIONAL_STATE
+}
+
+enum Priority {
+  CRITICAL
+  HIGH
+  ROUTINE
+  LOW
+}
+
+// What kind of claim an item is. AI interpretation is never CONFIRMED_FACT.
+enum EvidenceType {
+  CONFIRMED_FACT
+  OFFICIAL_PROPOSAL
+  PUBLIC_COMMENT
+  AI_INTERPRETATION
+  UNVERIFIED
+}
+
+enum Confidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IssueStatus {
+  PROPOSED
+  UNDER_REVIEW
+  HEARING_SCHEDULED
+  PENDING_DECISION
+  APPROVED
+  APPROVED_WITH_CONDITIONS
+  REJECTED
+  DEFERRED
+  WITHDRAWN
+  IN_PROGRESS
+  COMPLETED
+  CLOSED
+  UNKNOWN
+}
+
+enum IssueMatchStatus {
+  CONFIRMED
+  SUGGESTED
+  REJECTED
+}
+
+enum AlertStatus {
+  PENDING_VALIDATION
+  VALIDATED
+  SENT
+  SUPPRESSED_DUPLICATE
+  FAILED
+}
+
+enum BriefingStatus {
+  BUILDING
+  VALIDATION_FAILED
+  READY
+  SENT
+  FAILED
+}
+
+enum NotificationChannel {
+  EMAIL
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  RETRY_SCHEDULED
+  ABANDONED
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  timezone     String   @default("America/New_York")
+  // Delivery preferences; alert thresholds live in AlertRule.
+  briefingEnabled Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+// Login throttling and other fixed-window rate limits, keyed by purpose+subject.
+model RateLimitBucket {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+}
+
+// ───────────────────────────── Geography & orgs ─────────────────────────────
+
+model GeographicArea {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  type      AreaType
+  parentId  String?
+  parent    GeographicArea?  @relation("AreaHierarchy", fields: [parentId], references: [id])
+  children  GeographicArea[] @relation("AreaHierarchy")
+  createdAt DateTime @default(now())
+
+  organizations     Organization[]
+  sources           SourceArea[]
+  intelligenceItems IntelligenceItemArea[]
+  issues            Issue[]
+}
+
+model Organization {
+  id        String           @id @default(cuid())
+  slug      String           @unique
+  name      String
+  type      OrganizationType
+  website   String?
+  areaId    String?
+  area      GeographicArea?  @relation(fields: [areaId], references: [id])
+  createdAt DateTime         @default(now())
+
+  sources           Source[]
+  meetings          Meeting[]
+  intelligenceItems IntelligenceItem[]
+  issues            IssueOrganization[]
+}
+
+// ───────────────────────────── Source registry ─────────────────────────────
+
+model Source {
+  id                String           @id @default(cuid())
+  slug              String           @unique
+  name              String
+  organizationId    String
+  organization      Organization     @relation(fields: [organizationId], references: [id])
+  url               String
+  category          SourceCategory
+  retrievalMethod   RetrievalMethod
+  // Adapter key in code (src/lib/sources/adapters). Null until one exists.
+  adapterKey        String?
+  // Adapter-specific settings (selectors, feed URL, etc.).
+  adapterConfig     Json?
+  checkIntervalMinutes Int           @default(360)
+  reliability       Reliability
+  monitoringStatus  MonitoringStatus @default(NOT_IMPLEMENTED)
+  active            Boolean          @default(true)
+  notes             String?
+  // Verified access notes: robots.txt result, feeds found, terms.
+  accessVerifiedAt  DateTime?
+  accessNotes       String?
+  lastCheckedAt     DateTime?
+  lastSuccessAt     DateTime?
+  lastChangeAt      DateTime?
+  consecutiveFailures Int            @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  areas     SourceArea[]
+  checks    SourceCheck[]
+  documents Document[]
+
+  @@index([active, monitoringStatus])
+}
+
+model SourceArea {
+  sourceId String
+  areaId   String
+  source   Source         @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  area     GeographicArea @relation(fields: [areaId], references: [id])
+
+  @@id([sourceId, areaId])
+}
+
+// One row per check attempt. Never updated after it finishes.
+model SourceCheck {
+  id            String       @id @default(cuid())
+  sourceId      String
+  source        Source       @relation(fields: [sourceId], references: [id])
+  jobId         String?
+  job           ProcessingJob? @relation(fields: [jobId], references: [id])
+  startedAt     DateTime     @default(now())
+  finishedAt    DateTime?
+  outcome       CheckOutcome?
+  httpStatus    Int?
+  contentHash   String?
+  itemsFound    Int          @default(0)
+  newDocuments  Int          @default(0)
+  changedDocuments Int       @default(0)
+  errorMessage  String?
+  isTest        Boolean      @default(false)
+
+  @@index([sourceId, startedAt(sort: Desc)])
+}
+
+// ───────────────────────────── Evidence ─────────────────────────────
+
+// A document discovered at a source. `canonicalUrl` + `sourceId` identify it;
+// content changes create DocumentVersion rows rather than overwriting.
+model Document {
+  id             String           @id @default(cuid())
+  sourceId       String
+  source         Source           @relation(fields: [sourceId], references: [id])
+  canonicalUrl   String
+  title          String
+  kind           DocumentKind
+  publishedAt    DateTime?
+  firstSeenAt    DateTime         @default(now())
+  lastSeenAt     DateTime         @default(now())
+  latestVersionId String?         @unique
+  latestVersion  DocumentVersion? @relation("LatestVersion", fields: [latestVersionId], references: [id])
+  meetingId      String?
+  meeting        Meeting?         @relation(fields: [meetingId], references: [id])
+  // Set when this document's content duplicates another document's.
+  duplicateOfId  String?
+  duplicateOf    Document?        @relation("Duplicates", fields: [duplicateOfId], references: [id])
+  duplicates     Document[]       @relation("Duplicates")
+  isTest         Boolean          @default(false)
+
+  versions          DocumentVersion[] @relation("Versions")
+  intelligenceItems IntelligenceItemSource[]
+  issueLinks        IssueDocument[]
+  agendaItems       AgendaItem[]
+
+  @@unique([sourceId, canonicalUrl])
+  @@index([publishedAt(sort: Desc)])
+  @@index([kind])
+}
+
+// Immutable snapshot of a document's content at retrieval time.
+model DocumentVersion {
+  id               String           @id @default(cuid())
+  documentId       String
+  document         Document         @relation("Versions", fields: [documentId], references: [id])
+  latestFor        Document?        @relation("LatestVersion")
+  retrievedAt      DateTime         @default(now())
+  contentHash      String
+  mimeType         String?
+  byteSize         Int?
+  // Original bytes in Vercel Blob (PDFs, HTML snapshots).
+  blobUrl          String?
+  extractionStatus ExtractionStatus @default(PENDING)
+  extractedText    String?
+  extractionError  String?
+  extractorVersion String?
+
+  @@unique([documentId, contentHash])
+  @@index([contentHash])
+}
+
+model Meeting {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  body           MeetingBody
+  title          String
+  startsAt       DateTime
+  location       String?
+  status         MeetingStatus @default(SCHEDULED)
+  videoUrl       String?
+  isTest         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  documents   Document[]
+  agendaItems AgendaItem[]
+  transcripts Transcript[]
+  issueLinks  IssueDocument[]
+
+  @@unique([organizationId, body, startsAt])
+  @@index([startsAt])
+}
+
+model AgendaItem {
+  id             String        @id @default(cuid())
+  meetingId      String
+  meeting        Meeting       @relation(fields: [meetingId], references: [id])
+  itemNumber     String?
+  title          String
+  description    String?
+  // Where the item text came from.
+  sourceDocumentId String?
+  sourceDocument Document?     @relation(fields: [sourceDocumentId], references: [id])
+  sourceExcerpt  String?
+  isPublicHearing Boolean      @default(false)
+  proposedAction String?
+  outcome        AgendaOutcome @default(PENDING)
+  // Evidence for the outcome (minutes excerpt or transcript timestamp).
+  outcomeEvidence String?
+  voteSummary    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  issueLinks IssueDocument[]
+
+  @@unique([meetingId, itemNumber, title])
+}
+
+model Transcript {
+  id          String           @id @default(cuid())
+  meetingId   String
+  meeting     Meeting          @relation(fields: [meetingId], references: [id])
+  recordingUrl String
+  status      TranscriptStatus @default(PENDING)
+  provider    String
+  model       String
+  language    String?
+  durationSec Int?
+  // Segments with start/end seconds, text, speaker label and confidence.
+  segments    Json?
+  blobUrl     String?
+  error       String?
+  createdAt   DateTime         @default(now())
+
+  @@unique([meetingId, recordingUrl, model])
+}
+
+// ───────────────────────────── Analysis ─────────────────────────────
+
+model IntelligenceItem {
+  id               String        @id @default(cuid())
+  // Hash of normalized headline + primary source; blocks duplicate items.
+  dedupeKey        String        @unique
+  headline         String
+  organizationId   String?
+  organization     Organization? @relation(fields: [organizationId], references: [id])
+  category         IntelCategory
+  secondaryCategories IntelCategory[]
+  priority         Priority
+  confidence       Confidence
+  evidenceType     EvidenceType
+  publishedAt      DateTime?
+  eventAt          DateTime?
+  summary          String
+  whatHappened     String
+  whyItMatters     String
+  implications     String?
+  entities         Json?
+  currentStatus    String?
+  nextMilestone    String?
+  nextMilestoneAt  DateTime?
+  relevanceRationale String
+  // Provenance of the AI analysis.
+  aiProvider       String
+  aiModel          String
+  promptVersion    String
+  isTest           Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  areas      IntelligenceItemArea[]
+  sources    IntelligenceItemSource[]
+  issueLinks IssueDocument[]
+  alerts     Alert[]
+  briefingItems BriefingItem[]
+
+  @@index([priority, createdAt(sort: Desc)])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([publishedAt(sort: Desc)])
+}
+
+model IntelligenceItemArea {
+  itemId String
+  areaId String
+  item   IntelligenceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  area   GeographicArea   @relation(fields: [areaId], references: [id])
+
+  @@id([itemId, areaId])
+}
+
+// Evidence for an intelligence item: which document version, and the excerpt.
+model IntelligenceItemSource {
+  itemId     String
+  documentId String
+  item       IntelligenceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  document   Document         @relation(fields: [documentId], references: [id])
+  documentVersionId String?
+  excerpt    String?
+  isPrimary  Boolean          @default(false)
+
+  @@id([itemId, documentId])
+}
+
+// ───────────────────────────── Issues ─────────────────────────────
+
+model Issue {
+  id             String       @id @default(cuid())
+  // Human-readable id, e.g. HBG-2026-0007.
+  reference      String       @unique
+  title          String
+  description    String
+  category       IntelCategory
+  areaId         String?
+  area           GeographicArea? @relation(fields: [areaId], references: [id])
+  locationText   String?
+  parcelIds      String[]
+  status         IssueStatus  @default(PROPOSED)
+  finalDisposition IssueStatus?
+  firstDetectedAt DateTime    @default(now())
+  lastUpdatedAt  DateTime     @default(now())
+  nextMilestone  String?
+  nextMilestoneAt DateTime?
+  isTest         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  events        IssueEvent[]
+  links         IssueDocument[]
+  organizations IssueOrganization[]
+
+  @@index([status, lastUpdatedAt(sort: Desc)])
+}
+
+model IssueOrganization {
+  issueId        String
+  organizationId String
+  role           String?
+  issue          Issue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@id([issueId, organizationId])
+}
+
+// Append-only status history. Every change cites its evidence.
+model IssueEvent {
+  id            String       @id @default(cuid())
+  issueId       String
+  issue         Issue        @relation(fields: [issueId], references: [id])
+  occurredAt    DateTime
+  recordedAt    DateTime     @default(now())
+  fromStatus    IssueStatus?
+  toStatus      IssueStatus?
+  description   String
+  evidenceDocumentId String?
+  evidenceExcerpt String?
+  evidenceUrl   String?
+  confidence    Confidence
+  // Set when AI proposed the change; null when entered or confirmed by a rule.
+  aiModel       String?
+  promptVersion String?
+
+  @@index([issueId, occurredAt])
+}
+
+// Links an issue to documents, meetings, agenda items or intelligence items.
+// AI-suggested links stay SUGGESTED until confirmed; they are never auto-merged.
+model IssueDocument {
+  id                 String           @id @default(cuid())
+  issueId            String
+  issue              Issue            @relation(fields: [issueId], references: [id])
+  documentId         String?
+  document           Document?        @relation(fields: [documentId], references: [id])
+  meetingId          String?
+  meeting            Meeting?         @relation(fields: [meetingId], references: [id])
+  agendaItemId       String?
+  agendaItem         AgendaItem?      @relation(fields: [agendaItemId], references: [id])
+  intelligenceItemId String?
+  intelligenceItem   IntelligenceItem? @relation(fields: [intelligenceItemId], references: [id])
+  matchStatus        IssueMatchStatus @default(SUGGESTED)
+  matchConfidence    Confidence
+  matchRationale     String?
+  createdAt          DateTime         @default(now())
+  reviewedAt         DateTime?
+
+  @@index([issueId])
+  @@index([matchStatus])
+}
+
+// ───────────────────────────── Delivery ─────────────────────────────
+
+model AlertRule {
+  id          String         @id @default(cuid())
+  name        String
+  minPriority Priority       @default(CRITICAL)
+  categories  IntelCategory[]
+  enabled     Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Alert {
+  id                 String           @id @default(cuid())
+  intelligenceItemId String
+  intelligenceItem   IntelligenceItem @relation(fields: [intelligenceItemId], references: [id])
+  // Unique per item + escalation level so retries never double-send.
+  dedupeKey          String           @unique
+  escalationOf       String?
+  priority           Priority
+  status             AlertStatus      @default(PENDING_VALIDATION)
+  detectedAt         DateTime         @default(now())
+  validatedAt        DateTime?
+  validationNotes    String?
+  isTest             Boolean          @default(false)
+
+  notifications Notification[]
+}
+
+model Briefing {
+  id            String         @id @default(cuid())
+  // The America/New_York calendar date this briefing covers; one per day.
+  briefingDate  String         @unique
+  periodStart   DateTime
+  periodEnd     DateTime
+  status        BriefingStatus @default(BUILDING)
+  subject       String?
+  html          String?
+  text          String?
+  validationErrors Json?
+  aiModel       String?
+  promptVersion String?
+  isTest        Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  sentAt        DateTime?
+
+  items         BriefingItem[]
+  notifications Notification[]
+}
+
+model BriefingItem {
+  briefingId         String
+  intelligenceItemId String
+  section            String
+  position           Int
+  briefing           Briefing         @relation(fields: [briefingId], references: [id], onDelete: Cascade)
+  intelligenceItem   IntelligenceItem @relation(fields: [intelligenceItemId], references: [id])
+
+  @@id([briefingId, intelligenceItemId])
+}
+
+model Notification {
+  id          String              @id @default(cuid())
+  userId      String
+  user        User                @relation(fields: [userId], references: [id])
+  channel     NotificationChannel @default(EMAIL)
+  // e.g. "briefing:2026-12-16" or "alert:<alertId>". Unique → no double sends.
+  idempotencyKey String           @unique
+  briefingId  String?
+  briefing    Briefing?           @relation(fields: [briefingId], references: [id])
+  alertId     String?
+  alert       Alert?              @relation(fields: [alertId], references: [id])
+  provider    String
+  providerMessageId String?
+  status      NotificationStatus  @default(QUEUED)
+  attempts    Int                 @default(0)
+  lastError   String?
+  createdAt   DateTime            @default(now())
+  sentAt      DateTime?
+}
+
+// ───────────────────────────── Operations ─────────────────────────────
+
+model ProcessingJob {
+  id           String     @id @default(cuid())
+  type         String
+  // e.g. "monitor:2026-12-16T13:00" — a retried cron run reuses its key.
+  idempotencyKey String   @unique
+  status       JobStatus  @default(QUEUED)
+  attempts     Int        @default(0)
+  maxAttempts  Int        @default(3)
+  payload      Json?
+  result       Json?
+  lastError    String?
+  scheduledFor DateTime   @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime   @default(now())
+
+  sourceChecks SourceCheck[]
+
+  @@index([status, scheduledFor])
+  @@index([type, createdAt(sort: Desc)])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  actor     String
+  action    String
+  entityType String?
+  entityId  String?
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+}
