@@ -1,7 +1,7 @@
 // Idempotent registry seed: upserts areas, organizations and sources by slug.
-// It never touches monitoring state, documents or intelligence.
+// It updates registry-owned source fields but never monitoring state, documents or intelligence.
 import { PrismaNeon } from "@prisma/adapter-neon";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { AREAS, ORGANIZATIONS, SOURCES } from "./registry";
 
 try {
@@ -38,23 +38,34 @@ for (const o of ORGANIZATIONS) {
 
 let created = 0;
 for (const s of SOURCES) {
+  // Registry-owned fields. Monitoring state is never touched here.
+  const owned = {
+    name: s.name,
+    organizationId: orgIds[s.org],
+    url: s.url,
+    category: s.category,
+    retrievalMethod: s.method,
+    checkIntervalMinutes: s.intervalMinutes,
+    reliability: s.reliability,
+    adapterKey: s.adapterKey,
+    adapterConfig: (s.adapterConfig as Prisma.InputJsonObject | undefined) ?? Prisma.DbNull,
+    accessNotes: s.accessNotes,
+    accessVerifiedAt: new Date(`${s.accessVerifiedAt}T00:00:00Z`),
+  };
   const existing = await db.source.findUnique({ where: { slug: s.slug } });
-  if (existing) continue; // registry rows are edited in the app after creation
-  await db.source.create({
-    data: {
-      slug: s.slug,
-      name: s.name,
-      organizationId: orgIds[s.org],
-      url: s.url,
-      category: s.category,
-      retrievalMethod: s.method,
-      checkIntervalMinutes: s.intervalMinutes,
-      reliability: s.reliability,
-      areas: { create: s.areas.map((a) => ({ areaId: areaIds[a] })) },
-    },
-  });
-  created++;
+  const row = existing
+    ? await db.source.update({ where: { slug: s.slug }, data: owned })
+    : await db.source.create({ data: { slug: s.slug, ...owned } });
+  if (!existing) created++;
+  await db.sourceArea.deleteMany({ where: { sourceId: row.id, areaId: { notIn: s.areas.map((a) => areaIds[a]) } } });
+  for (const a of s.areas) {
+    await db.sourceArea.upsert({
+      where: { sourceId_areaId: { sourceId: row.id, areaId: areaIds[a] } },
+      update: {},
+      create: { sourceId: row.id, areaId: areaIds[a] },
+    });
+  }
 }
 
-console.log(`[seed] areas ${AREAS.length}, organizations ${ORGANIZATIONS.length}, sources created ${created} of ${SOURCES.length}`);
+console.log(`[seed] areas ${AREAS.length}, organizations ${ORGANIZATIONS.length}, sources ${SOURCES.length} (${created} new)`);
 await db.$disconnect();

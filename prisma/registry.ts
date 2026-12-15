@@ -1,6 +1,7 @@
-// Initial source registry: the official sources named in the project directive.
-// Monitoring status starts NOT_IMPLEMENTED; Phase 2 verifies each source's
-// real access method (feeds, robots.txt) and attaches an adapter.
+// Source registry: the official sources named in the project directive plus the
+// feeds found while verifying access. The seed owns the fields below; monitoring
+// state (status, last checks) is written only by the monitor.
+// Access was verified 2026-12-15 from Vercel iad1 (see accessNotes).
 import type { AreaType, OrganizationType, Reliability, RetrievalMethod, SourceCategory } from "../src/generated/prisma/client";
 
 export const AREAS: { slug: string; name: string; type: AreaType; parent?: string }[] = [
@@ -15,7 +16,11 @@ export const ORGANIZATIONS: { slug: string; name: string; type: OrganizationType
   { slug: "cabarrus-county", name: "Cabarrus County", type: "COUNTY", website: "https://www.cabarruscounty.us/", area: "cabarrus-county" },
 ];
 
-export const SOURCES: {
+const VERIFIED = "2026-12-15";
+const HBG_BLOCKED =
+  "Verified 2026-12-15: every harrisburgnc.gov page (including robots.txt) returns HTTP 403 from Cloudflare bot protection to automated clients. We do not circumvent it. Checked once a day so the block stays visible; the News Flash RSS feed is the working Harrisburg source.";
+
+export type RegistrySource = {
   slug: string;
   name: string;
   org: string;
@@ -25,13 +30,48 @@ export const SOURCES: {
   intervalMinutes: number;
   reliability: Reliability;
   areas: string[];
-}[] = [
-  { slug: "harrisburg-website", name: "Harrisburg main website", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/", category: "OTHER", method: "HTML_PAGE", intervalMinutes: 720, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"] },
-  { slug: "harrisburg-agendas-minutes", name: "Harrisburg agendas & minutes", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/129/Agendas-Minutes", category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 180, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"] },
-  { slug: "harrisburg-releases", name: "Harrisburg releases & statements", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/680/Releases-and-Statements", category: "PRESS_RELEASES", method: "HTML_LIST", intervalMinutes: 120, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"] },
-  { slug: "harrisburg-council-videos", name: "Harrisburg Town Council meeting videos", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/471/Town-Council-Meeting-Videos", category: "MEETING_VIDEO", method: "VIDEO_INDEX", intervalMinutes: 720, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"] },
-  { slug: "cabarrus-commissioner-meetings", name: "Cabarrus Board of Commissioners meetings", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Government/Departments/Board-of-Commissioners/Commissioner-Meetings", category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 180, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"] },
-  { slug: "cabarrus-public-notices", name: "Cabarrus County public notices", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Public-Notices", category: "PUBLIC_NOTICES", method: "HTML_LIST", intervalMinutes: 120, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county", "harrisburg"] },
-  { slug: "cabarrus-planning", name: "Cabarrus County Planning", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Government/Departments/Planning", category: "PLANNING_ZONING", method: "HTML_PAGE", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"] },
-  { slug: "cabarrus-cabcoalert", name: "CabCoALERT emergency notifications", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Government/Departments/Communications-and-Outreach/CabCoALERT", category: "EMERGENCY_ALERTS", method: "HTML_PAGE", intervalMinutes: 30, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county", "harrisburg"] },
+  adapterKey: string | null;
+  adapterConfig?: Record<string, unknown>;
+  accessNotes: string;
+  accessVerifiedAt: string;
+};
+
+export const SOURCES: RegistrySource[] = [
+  {
+    slug: "harrisburg-news-flash", name: "Harrisburg News Flash (RSS)", org: "town-of-harrisburg",
+    url: "https://www.harrisburgnc.gov/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml",
+    category: "PRESS_RELEASES", method: "RSS", intervalMinutes: 60, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"],
+    adapterKey: "rss", adapterConfig: { kind: "PRESS_RELEASE" },
+    accessNotes: "Official CivicPlus RSS feed; returns HTTP 200 with items. Linked pages and DocumentCenter files are behind the Cloudflare block, so the item text in the feed is what is stored. The Agenda Center (ModID 65), Alert Center (63) and Calendar (58) feeds returned 0 items on 2026-12-15 and are not registered.",
+    accessVerifiedAt: VERIFIED,
+  },
+  { slug: "harrisburg-website", name: "Harrisburg main website", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/", category: "OTHER", method: "HTML_PAGE", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "html-page", accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-agendas-minutes", name: "Harrisburg agendas & minutes", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/129/Agendas-Minutes", category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "link-list", adapterConfig: { linkPattern: "/AgendaCenter/ViewFile/", kind: "AGENDA", kindRules: [{ pattern: "minutes", kind: "MINUTES" }] }, accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-releases", name: "Harrisburg releases & statements", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/680/Releases-and-Statements", category: "PRESS_RELEASES", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "link-list", adapterConfig: { linkPattern: "/(DocumentCenter/View|CivicAlerts\\.aspx\\?AID=)", kind: "PRESS_RELEASE" }, accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-council-videos", name: "Harrisburg Town Council meeting videos", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/471/Town-Council-Meeting-Videos", category: "MEETING_VIDEO", method: "VIDEO_INDEX", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "html-page", adapterConfig: { kind: "VIDEO" }, accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
+  {
+    slug: "cabarrus-commissioner-meetings", name: "Cabarrus Board of Commissioners meetings", org: "cabarrus-county",
+    url: "https://www.cabarruscounty.us/Government/Departments/Board-of-Commissioners/Commissioner-Meetings",
+    category: "AGENDAS_MINUTES", method: "HTML_PAGE", intervalMinutes: 180, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"],
+    adapterKey: "html-page",
+    accessNotes: "HTTP 200, robots.txt allows. The page itself is watched for changes. Agendas, minutes and video live on linked systems (docs.cabarruscounty.us, Granicus, Cablecast, YouTube) that get their own adapters in Phase 6.",
+    accessVerifiedAt: VERIFIED,
+  },
+  {
+    slug: "cabarrus-public-notices", name: "Cabarrus County public notices", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Public-Notices",
+    category: "PUBLIC_NOTICES", method: "PDF_INDEX", intervalMinutes: 120, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county", "harrisburg"],
+    adapterKey: "link-list",
+    adapterConfig: { linkPattern: "/files/assets/public/.+\\.pdf$", kind: "PUBLIC_NOTICE", maxNewPerRun: 12 },
+    accessNotes: "HTTP 200, robots.txt allows. About 110 notice PDFs under /files/assets/public/; each is downloaded once (the publisher versions the URL) and its text extracted. The first backlog is fetched 12 per run.",
+    accessVerifiedAt: VERIFIED,
+  },
+  { slug: "cabarrus-planning", name: "Cabarrus County Planning", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Government/Departments/Planning", category: "PLANNING_ZONING", method: "HTML_PAGE", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"], adapterKey: "html-page", accessNotes: "HTTP 200, robots.txt allows. Page text watched for changes.", accessVerifiedAt: VERIFIED },
+  {
+    slug: "cabarrus-cabcoalert", name: "CabCoALERT information page", org: "cabarrus-county",
+    url: "https://www.cabarruscounty.us/Government/Departments/Communications-and-Outreach/CabCoALERT",
+    category: "EMERGENCY_ALERTS", method: "HTML_PAGE", intervalMinutes: 30, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county", "harrisburg"],
+    adapterKey: "html-page", adapterConfig: { kind: "EMERGENCY_ALERT" },
+    accessNotes: "HTTP 200. This is the county's information page about CabCoALERT, not the alert stream: actual alerts go to subscribers via cabcoalert.org. Receiving real alerts needs a subscription (Phase 5).",
+    accessVerifiedAt: VERIFIED,
+  },
 ];

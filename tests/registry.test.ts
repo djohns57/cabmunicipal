@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AREAS, ORGANIZATIONS, SOURCES } from "../prisma/registry";
 
-describe("initial source registry", () => {
+describe("source registry", () => {
   it("has unique slugs", () => {
     expect(new Set(SOURCES.map((s) => s.slug)).size).toBe(SOURCES.length);
   });
@@ -21,6 +21,16 @@ describe("initial source registry", () => {
     }
   });
   it("includes all eight sources named in the directive", () => {
-    expect(SOURCES).toHaveLength(8);
+    const urls = SOURCES.map((s) => s.url);
+    for (const path of ["harrisburgnc.gov/", "/129/Agendas-Minutes", "/680/Releases-and-Statements", "/471/Town-Council-Meeting-Videos", "/Commissioner-Meetings", "/Public-Notices", "/Departments/Planning", "/CabCoALERT"]) {
+      expect(urls.some((u) => u.endsWith(path))).toBe(true);
+    }
+  });
+  it("gives every source an adapter and recorded access notes", async () => {
+    const { ADAPTERS } = await import("@/lib/sources/adapters");
+    for (const s of SOURCES) {
+      expect(s.adapterKey && ADAPTERS[s.adapterKey]).toBeTruthy();
+      expect(s.accessNotes.length).toBeGreaterThan(20);
+    }
   });
 });
