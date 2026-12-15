@@ -16,7 +16,8 @@ const LoginInput = z.object({
   next: z.string().optional(),
 });
 
-export type LoginState = { error?: string };
+// `email` is echoed back so the form keeps it after React resets the form.
+export type LoginState = { error?: string; email?: string };
 
 function safeNext(next: string | undefined) {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
@@ -33,19 +34,19 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const allowedGlobal = await consumeRateLimit("login:global", 30, 15 * 60);
   if (!allowedIp || !allowedGlobal) {
     await audit({ actor: email, action: "login.throttled", ip });
-    return { error: "Too many attempts. Try again in 15 minutes." };
+    return { error: "Too many attempts. Try again in 15 minutes.", email };
   }
 
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   if (!adminEmail || !(process.env.ADMIN_PASSWORD_HASH || process.env.ADMIN_PASSWORD)) {
-    return { error: "Sign-in is not configured on this deployment." };
+    return { error: "Sign-in is not configured on this deployment.", email };
   }
 
   // Check the password before the email so timing does not reveal the email.
   const passwordOk = await checkPassword(password);
   if (!passwordOk || email !== adminEmail) {
     await audit({ actor: email, action: "login.failed", ip });
-    return { error: "Email or password is incorrect." };
+    return { error: "Email or password is incorrect.", email };
   }
 
   const user = await db.user.upsert({ where: { email }, update: {}, create: { email } });

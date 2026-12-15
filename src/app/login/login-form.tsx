@@ -14,6 +14,7 @@ export function LoginForm({ next }: { next?: string }) {
           name="email"
           type="email"
           autoComplete="username"
+          defaultValue={state.email}
           required
           className="mt-1 w-full rounded-md border border-ink-700 bg-ink-900 px-3 py-2 text-paper outline-none focus:border-ink-300"
         />
