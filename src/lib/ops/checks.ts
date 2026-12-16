@@ -1,6 +1,7 @@
 // Operational self-checks (Phase 7). Run after each analyze cron. Each problem
 // emails the owner at most once per Eastern day (`ops:<date>:<check>`), so a
-// silent failure (stalled monitor, briefing not sent) does not go unnoticed.
+// silent failure (stalled monitor, briefing not sent, jobs exhausting retries)
+// does not go unnoticed. No alert for quiet periods: few new documents is normal.
 import "server-only";
 import { db } from "@/lib/db";
 import { deliverOnce } from "@/lib/email/deliver";
@@ -10,11 +11,12 @@ import { opsProblems, type OpsSnapshot } from "./rules";
 
 export async function snapshot(now: Date): Promise<OpsSnapshot> {
   const today = easternDate(now);
-  const [monitor, analyze, briefing, failedJobs] = await Promise.all([
+  const [monitor, analyze, briefing, failedJobs, earlier] = await Promise.all([
     db.processingJob.findFirst({ where: { type: "monitor", status: "SUCCEEDED" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
     db.processingJob.findFirst({ where: { type: "analyze", status: "SUCCEEDED" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
     db.briefing.findUnique({ where: { briefingDate: today }, select: { status: true, validationErrors: true } }),
     db.processingJob.count({ where: { status: "FAILED", attempts: { gte: 3 }, finishedAt: { gte: new Date(now.getTime() - 86_400_000) } } }),
+    db.briefing.count({ where: { briefingDate: { lt: today }, isTest: false } }),
   ]);
   return {
     now,
@@ -23,6 +25,7 @@ export async function snapshot(now: Date): Promise<OpsSnapshot> {
     lastAnalyzeSuccess: analyze?.finishedAt ?? null,
     briefing: briefing ? { status: briefing.status, errors: (briefing.validationErrors as string[] | null) ?? [] } : null,
     exhaustedJobs24h: failedJobs,
+    anyEarlierBriefing: earlier > 0,
   };
 }
 

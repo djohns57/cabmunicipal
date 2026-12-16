@@ -68,7 +68,8 @@ In progress (Phase 6)
 
 Started (Phase 7)
 - Daily briefing lists meeting recordings posted in the period (meetings held in the last 14 days only, so tonight's backfill doesn't flood it) and warns when monitoring has not completed a run in 3 hours.
-- Operational self-checks after every analyze run: stalled monitor (>2 h), stalled analysis (>6 h), briefing not sent by 10 AM Eastern (with the validation errors), 5+ jobs exhausting retries in 24 h. Each emails the owner at most once per day.
+- Operational self-checks after every analyze run: stalled monitor (>2 h), briefing not sent by 10-11 AM Eastern (with the validation errors; not on setup day), 5+ jobs exhausting retries in 24 h. Each emails the owner at most once per day. Two false alarms on the first night (a "briefing not sent" for 2026-12-15, the day before the first briefing, and "analysis stalled" during a normal quiet period) led to removing the idle-analysis check and narrowing the briefing window.
+- First scheduled briefing sent 2026-12-16 8:00:25 AM Eastern (Briefing SENT, Notification `briefing:2026-12-16` SENT via Gmail).
 - `/api/health` also reports monitor freshness.
 - Backups: Neon Launch plan point-in-time restore (project hidden-glitter-58754697); originals in private Blob keyed by content hash.
 
@@ -83,7 +84,7 @@ Next implementation task
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 80/80 tests, `next build` pass.
+- Local: typecheck, lint, 81/81 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)

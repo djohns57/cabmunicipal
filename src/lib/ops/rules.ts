@@ -6,6 +6,7 @@ export type OpsSnapshot = {
   lastAnalyzeSuccess: Date | null;
   briefing: { status: string; errors: string[] } | null;
   exhaustedJobs24h: number;
+  anyEarlierBriefing: boolean;
 };
 export type OpsProblem = { key: string; title: string; message: string };
 
@@ -17,11 +18,9 @@ export function opsProblems(s: OpsSnapshot): OpsProblem[] {
   if (age(s.lastMonitorSuccess) > 2) {
     out.push({ key: "monitor-stalled", title: "source monitoring stalled", message: `Source monitoring has not completed a run in ${fmt(age(s.lastMonitorSuccess))}. New public notices are not being collected.` });
   }
-  if (s.lastAnalyzeSuccess && age(s.lastAnalyzeSuccess) > 6) {
-    out.push({ key: "analysis-stalled", title: "analysis stalled", message: `No document has been analyzed successfully in ${fmt(age(s.lastAnalyzeSuccess))}. This can be normal when nothing new was collected; check the Sources page.` });
-  }
-  // The briefing is due at 8 AM Eastern; by 10 AM it should be sent.
-  if (s.easternHour >= 10 && s.easternHour < 23 && s.briefing?.status !== "SENT") {
+  // The briefing is due at 8 AM Eastern; check once in the 10-11 AM window, and only
+  // after the first briefing has ever been built (no alarm on the day of setup).
+  if (s.easternHour >= 10 && s.easternHour < 12 && s.anyEarlierBriefing && s.briefing?.status !== "SENT") {
     const why = !s.briefing ? "it was not built" : s.briefing.status === "VALIDATION_FAILED" ? `it failed validation (${s.briefing.errors.slice(0, 3).join("; ")})` : `its status is ${s.briefing.status.toLowerCase()}${s.briefing.errors.length ? ` (${s.briefing.errors[0]})` : ""}`;
     out.push({ key: "briefing-not-sent", title: "today's briefing was not sent", message: `Today's 8 AM briefing was not sent: ${why}.` });
   }
