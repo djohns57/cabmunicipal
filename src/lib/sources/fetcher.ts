@@ -55,6 +55,12 @@ export class PoliteFetcher {
     });
   }
 
+  /** Whether robots.txt allows fetching this URL (for clients that fetch it themselves). */
+  async allowed(url: string): Promise<boolean> {
+    const target = new URL(url);
+    return isAllowed(await this.rulesFor(target.origin), target.pathname + target.search);
+  }
+
   private rulesFor(origin: string): Promise<RobotsRules> {
     let p = this.robots.get(origin);
     if (!p) {

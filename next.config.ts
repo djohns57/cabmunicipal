@@ -4,6 +4,11 @@ import type { NextConfig } from "next";
 // and database-backed, so the static-shell model adds complexity without benefit.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The static ffmpeg binary is loaded at runtime, so tracing must be told to ship it.
+  outputFileTracingIncludes: {
+    "/api/cron/transcribe": ["./node_modules/ffmpeg-static/ffmpeg"],
+  },
+  serverExternalPackages: ["ffmpeg-static"],
   turbopack: {
     rules: {
       "*.css": {

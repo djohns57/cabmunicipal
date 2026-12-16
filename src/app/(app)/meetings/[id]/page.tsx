@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatEastern } from "@/lib/time/eastern";
 import { BODY_LABEL } from "@/lib/meetings/labels";
+import { formatTimestamp, type Segment } from "@/lib/transcripts/segments";
+import { isTranscribable } from "@/lib/transcripts/eligible";
 
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser();
@@ -15,7 +17,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
       organization: { select: { name: true } },
       documents: { orderBy: { firstSeenAt: "asc" }, include: { source: { select: { name: true } } } },
       agendaItems: { orderBy: { itemNumber: "asc" } },
-      transcripts: { where: { status: "COMPLETE" } },
+      transcripts: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!m) notFound();
@@ -57,11 +59,40 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
         )}
       </Panel>
       <Panel title="Transcript">
-        {m.transcripts.length === 0 ? (
-          <EmptyState title="No transcript">No transcript has been produced for this meeting.</EmptyState>
-        ) : (
-          <p className="text-sm">{m.transcripts.length} transcript(s) available.</p>
-        )}
+        {(() => {
+          const t = m.transcripts[0];
+          if (!t) {
+            return (
+              <EmptyState title="No transcript">
+                {isTranscribable(m.videoUrl)
+                  ? "This recording is queued for transcription (runs hourly)."
+                  : "Only county-hosted video files are transcribed. YouTube recordings are linked, not downloaded."}
+              </EmptyState>
+            );
+          }
+          const segs = (t.segments as Segment[] | null) ?? [];
+          return (
+            <div className="space-y-3">
+              <p className="text-xs text-ink-400">
+                Machine transcript ({t.model} via {t.provider}), {t.status.toLowerCase()}
+                {t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Not reviewed by a person and may contain errors. Speakers are not identified. Check the recording before relying on any statement or vote.
+                {t.error ? ` Last error: ${t.error}` : ""}
+              </p>
+              {segs.length === 0 ? (
+                <p className="text-sm text-ink-700">No text yet.</p>
+              ) : (
+                <ol className="max-h-[32rem] space-y-1 overflow-y-auto text-sm">
+                  {segs.map((s, i) => (
+                    <li key={i} className="flex gap-3">
+                      <span className="shrink-0 font-mono text-xs text-ink-400">{formatTimestamp(s.start)}</span>
+                      <span>{s.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          );
+        })()}
       </Panel>
     </div>
   );
