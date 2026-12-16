@@ -2,7 +2,9 @@ import { headers } from "next/headers";
 import { PageHeader, Panel, StatusDot } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { gmailCredential, googleClient, redirectUri } from "@/lib/google/oauth";
+import { SubmitButton } from "@/components/submit-button";
+import { gmailCredential, googleClient, grantExpiry, redirectUri } from "@/lib/google/oauth";
+import { formatEastern } from "@/lib/time/eastern";
 import { sendTestBriefing } from "./actions";
 
 export const metadata = { title: "Settings" };
@@ -28,6 +30,7 @@ const MESSAGES: Record<string, string> = {
   error: "Connecting Gmail failed; see the audit log.",
   "not-configured": "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel first.",
   sent: "Test briefing sent. Check your inbox.",
+  limited: "Test sends are limited to 3 every 10 minutes.",
   failed: "The test send failed; see Daily Briefings for the error.",
   invalid: "The test briefing failed validation, so it was not sent.",
 };
@@ -39,6 +42,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const [client, gmail] = [googleClient(), await gmailCredential()];
+  const lastTest = await db.notification.findFirst({ where: { idempotencyKey: { startsWith: "test-briefing:" } }, orderBy: { createdAt: "desc" } });
   const user = await db.user.findUnique({ where: { id: session.sub } });
   const env = process.env.VERCEL_ENV ?? "local";
 
@@ -49,17 +53,35 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <Panel title="Email delivery (Gmail)">
         <div className="space-y-3 text-sm">
           <p className="flex items-center gap-2">
-            <StatusDot tone={gmail ? "good" : "idle"} />
-            {gmail ? <>Sending from <strong>{gmail.accountEmail}</strong> (permission: send only)</> : client ? "Not connected yet." : "Needs a Google OAuth client first."}
+            <StatusDot tone={gmail ? (gmail.revokedAt ? "bad" : "good") : "idle"} />
+            {gmail ? (
+              gmail.revokedAt ? (
+                <>Permission for <strong>{gmail.accountEmail}</strong> expired or was revoked {formatEastern(gmail.revokedAt)}. Click Reconnect Gmail.</>
+              ) : (
+                <>Sending from <strong>{gmail.accountEmail}</strong> (permission: send only)</>
+              )
+            ) : client ? "Not connected yet." : "Needs a Google OAuth client first."}
           </p>
+          {gmail && !gmail.revokedAt ? (
+            <p className="text-xs text-ink-700">
+              Granted {formatEastern(gmail.grantedAt)}. While the Google app is in Testing status, Google ends this permission after 7 days, around{" "}
+              <strong>{formatEastern(grantExpiry(gmail))}</strong>. Reconnect before then, or publish the app in Google Cloud to stop the expiry. The briefing reminds you two days ahead.
+            </p>
+          ) : null}
+          {lastTest ? (
+            <p className="text-xs text-ink-400">
+              Last test send: {formatEastern(lastTest.createdAt)}, {lastTest.status.toLowerCase()}
+              {lastTest.lastError ? ` (${lastTest.lastError})` : ""}
+            </p>
+          ) : null}
           <p className="text-xs text-ink-400">
             Authorized redirect URI for the Google OAuth client: <code className="select-all rounded bg-paper px-1">{redirectUri(origin)}</code>
           </p>
           <div className="flex flex-wrap gap-2">
             {client ? <a href="/api/auth/google/start" className="rounded bg-ink-950 px-3 py-1.5 text-white">{gmail ? "Reconnect Gmail" : "Connect Gmail"}</a> : null}
-            {gmail ? (
+            {gmail && !gmail.revokedAt ? (
               <form action={sendTestBriefing}>
-                <button className="rounded border border-rule px-3 py-1.5">Send test briefing</button>
+                <SubmitButton pendingText="Sending…" className="rounded border border-ink-950 px-3 py-1.5 text-ink-950">Send test briefing</SubmitButton>
               </form>
             ) : null}
           </div>

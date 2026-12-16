@@ -6,8 +6,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { deliverOnce } from "@/lib/email/deliver";
 import { emailConfig } from "@/lib/email/provider";
+import { gmailCredential, grantExpiry } from "@/lib/google/oauth";
 import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
-import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry } from "./compose";
+import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry, type BriefingInput } from "./compose";
 
 export function appUrl(): string {
   return process.env.APP_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
@@ -27,6 +28,12 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
 
   const input = await buildBriefingInput(date, now, periodStart, periodEnd);
   const entries = input.items;
+  const cred = await gmailCredential();
+  if (cred && !cred.revokedAt && grantExpiry(cred).getTime() - now.getTime() < 2.5 * 86400_000) {
+    input.notices = [
+      `Gmail sending permission was granted ${formatEastern(cred.grantedAt)}. If the Google app is still in Testing status, Google ends it around ${formatEastern(grantExpiry(cred))} and briefings will stop. Click Reconnect Gmail in Settings to renew it for another 7 days.`,
+    ];
+  }
   const errors = validateBriefing(input);
   const content = composeBriefing(input);
 
@@ -42,7 +49,11 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
   if (errors.length) return { status: "validation_failed", date, errors };
 
   const cfg = await emailConfig();
-  if (!cfg) return { status: "ready_not_sent", date, reason: "email not configured (RESEND_API_KEY, EMAIL_FROM)" };
+  if (!cfg) {
+    const reason = cred?.revokedAt ? "Gmail permission expired or revoked; reconnect in Settings" : "email not configured";
+    await db.briefing.update({ where: { id: briefing.id }, data: { validationErrors: [`not sent: ${reason}`] } });
+    return { status: "ready_not_sent", date, reason };
+  }
   try {
     const r = await deliverOnce(cfg, `briefing:${date}`, content, { briefingId: briefing.id });
     await db.briefing.update({ where: { id: briefing.id }, data: { status: "SENT", sentAt: new Date() } });
@@ -53,7 +64,7 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
   }
 }
 
-export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date) {
+export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date): Promise<BriefingInput> {
   const [items, upcoming, sources] = await Promise.all([
     db.intelligenceItem.findMany({
       where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd } },

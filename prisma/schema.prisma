@@ -773,6 +773,12 @@ model OAuthCredential {
   accountEmail          String
   scopes                String
   encryptedRefreshToken String
+  // When the current grant was made. Google expires grants for apps in
+  // "Testing" publishing status after 7 days.
+  grantedAt             DateTime @default(now())
+  // Set when Google rejects the refresh token; cleared on reconnect.
+  revokedAt             DateTime?
+  lastError             String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 }

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
+import { consumeRateLimit } from "@/lib/auth/rate-limit";
 import { requireUser } from "@/lib/auth/session";
 import { composeBriefing, validateBriefing } from "@/lib/briefing/compose";
 import { buildBriefingInput } from "@/lib/briefing/run";
@@ -13,6 +14,7 @@ import { easternDate } from "@/lib/time/eastern";
 // (last 24 hours). It is not stored as a briefing and does not affect the 8 AM run.
 export async function sendTestBriefing() {
   const session = await requireUser();
+  if (!(await consumeRateLimit("test-briefing", 3, 600))) redirect("/settings?test=limited");
   const cfg = await emailConfig();
   if (!cfg) redirect("/settings?test=not-configured");
   const now = new Date();

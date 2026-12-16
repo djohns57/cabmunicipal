@@ -41,3 +41,11 @@ describe("briefing composition", () => {
     expect(b.text).toContain("No new developments were found");
   });
 });
+
+describe("briefing notices", () => {
+  it("puts system notices first in both versions", () => {
+    const b = composeBriefing(input({ notices: ["Reconnect Gmail soon"] }));
+    expect(b.text.indexOf("NOTICE: Reconnect Gmail soon")).toBeLessThan(b.text.indexOf("PRIORITY"));
+    expect(b.html).toContain("Reconnect Gmail soon");
+  });
+});

@@ -20,6 +20,8 @@ export type BriefingInput = {
   items: BriefingEntry[];
   upcoming: UpcomingEntry[];
   sources: BriefingSourceHealth[];
+  /** System notices shown first, e.g. an expiring email permission. */
+  notices?: string[];
 };
 
 const SECTIONS = [
@@ -62,6 +64,10 @@ export function composeBriefing(input: BriefingInput): { subject: string; html: 
     `<h1 style="font-size:22px">Municipal briefing</h1><p style="color:#555">${esc(pretty)} · Harrisburg and Cabarrus County, NC</p>`,
   ];
   const text: string[] = [`MUNICIPAL BRIEFING — ${pretty}`, ""];
+  for (const n of input.notices ?? []) {
+    html.push(`<p style="background:#fff4e5;border:1px solid #f0b86e;padding:8px">${esc(n)}</p>`);
+    text.push(`NOTICE: ${n}`, "");
+  }
 
   if (input.items.length === 0) {
     html.push(`<p>No new developments were found in the sources that could be checked since the last briefing.</p>`);

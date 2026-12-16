@@ -54,7 +54,7 @@ export async function emailConfig(): Promise<EmailConfig | null> {
   if (!to) return null;
   if (googleClient()) {
     const cred = await gmailCredential();
-    if (cred) return { provider: new GmailProvider(), from: `Cabarrus Municipal Intelligence <${cred.accountEmail}>`, to };
+    if (cred && !cred.revokedAt) return { provider: new GmailProvider(), from: `Cabarrus Municipal Intelligence <${cred.accountEmail}>`, to };
   }
   if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) {
     return { provider: new ResendProvider(process.env.RESEND_API_KEY), from: process.env.EMAIL_FROM, to };
