@@ -16,5 +16,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Public: login page, health probe, cron routes (own bearer auth), static assets.
-  matcher: ["/((?!login|api/health|api/cron|_next/static|_next/image|icon.svg|robots.txt).*)"],
+  matcher: ["/((?!login|about|privacy|api/health|api/cron|_next/static|_next/image|icon.svg|robots.txt).*)"],
 };

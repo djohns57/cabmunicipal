@@ -5,6 +5,8 @@ export const metadata: Metadata = {
   title: { default: "Cabarrus Municipal Intelligence", template: "%s · Cabarrus Municipal Intelligence" },
   description: "Government activity monitoring for Harrisburg and Cabarrus County, North Carolina.",
   robots: { index: false, follow: false },
+  // Google Search Console ownership check (needed to publish the Google OAuth app).
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
 };
 
 export const viewport: Viewport = { themeColor: "#0b1220" };
