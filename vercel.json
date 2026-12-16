@@ -5,6 +5,6 @@
   "crons": [
     { "path": "/api/cron/monitor", "schedule": "*/15 * * * *" },
     { "path": "/api/cron/analyze", "schedule": "7,22,37,52 * * * *" },
-    { "path": "/api/cron/briefing", "schedule": "0 12,13 * * *" }
+    { "path": "/api/cron/briefing", "schedule": "0,20,40 12,13 * * *" }
   ]
 }

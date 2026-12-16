@@ -25,6 +25,35 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
   const periodStart = previous?.periodEnd ?? new Date(now.getTime() - 24 * 3600_000);
   const periodEnd = now;
 
+  const input = await buildBriefingInput(date, now, periodStart, periodEnd);
+  const entries = input.items;
+  const errors = validateBriefing(input);
+  const content = composeBriefing(input);
+
+  const briefing = await db.briefing.upsert({
+    where: { briefingDate: date },
+    update: { periodStart, periodEnd, subject: content.subject, html: content.html, text: content.text, status: errors.length ? "VALIDATION_FAILED" : "READY", validationErrors: errors.length ? errors : undefined },
+    create: { briefingDate: date, periodStart, periodEnd, subject: content.subject, html: content.html, text: content.text, status: errors.length ? "VALIDATION_FAILED" : "READY", validationErrors: errors.length ? errors : undefined },
+  });
+  await db.briefingItem.deleteMany({ where: { briefingId: briefing.id } });
+  if (entries.length) {
+    await db.briefingItem.createMany({ data: entries.map((e, position) => ({ briefingId: briefing.id, intelligenceItemId: e.id, section: sectionFor(e), position })) });
+  }
+  if (errors.length) return { status: "validation_failed", date, errors };
+
+  const cfg = await emailConfig();
+  if (!cfg) return { status: "ready_not_sent", date, reason: "email not configured (RESEND_API_KEY, EMAIL_FROM)" };
+  try {
+    const r = await deliverOnce(cfg, `briefing:${date}`, content, { briefingId: briefing.id });
+    await db.briefing.update({ where: { id: briefing.id }, data: { status: "SENT", sentAt: new Date() } });
+    return { status: r, date, items: entries.length };
+  } catch (err) {
+    await db.briefing.update({ where: { id: briefing.id }, data: { status: "FAILED", validationErrors: [`send: ${(err as Error).message}`] as Prisma.InputJsonValue } });
+    throw err;
+  }
+}
+
+export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date) {
   const [items, upcoming, sources] = await Promise.all([
     db.intelligenceItem.findMany({
       where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd } },
@@ -54,35 +83,11 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
     sourceUrl: i.sources[0]?.document.canonicalUrl ?? null,
     isTest: i.isTest,
   }));
-  const input = {
+  return {
     date,
     appUrl: appUrl(),
     items: entries,
     upcoming: upcoming.map((u) => ({ when: formatEastern(u.eventAt!), headline: u.headline })),
     sources: sources.map((s) => ({ name: s.name, status: s.monitoringStatus, lastSuccessAt: s.lastSuccessAt, note: s.monitoringStatus === "MONITORED" ? null : (s.checks[0]?.errorMessage ?? null) })),
   };
-  const errors = validateBriefing(input);
-  const content = composeBriefing(input);
-
-  const briefing = await db.briefing.upsert({
-    where: { briefingDate: date },
-    update: { periodStart, periodEnd, subject: content.subject, html: content.html, text: content.text, status: errors.length ? "VALIDATION_FAILED" : "READY", validationErrors: errors.length ? errors : undefined },
-    create: { briefingDate: date, periodStart, periodEnd, subject: content.subject, html: content.html, text: content.text, status: errors.length ? "VALIDATION_FAILED" : "READY", validationErrors: errors.length ? errors : undefined },
-  });
-  await db.briefingItem.deleteMany({ where: { briefingId: briefing.id } });
-  if (entries.length) {
-    await db.briefingItem.createMany({ data: entries.map((e, position) => ({ briefingId: briefing.id, intelligenceItemId: e.id, section: sectionFor(e), position })) });
-  }
-  if (errors.length) return { status: "validation_failed", date, errors };
-
-  const cfg = emailConfig();
-  if (!cfg) return { status: "ready_not_sent", date, reason: "email not configured (RESEND_API_KEY, EMAIL_FROM)" };
-  try {
-    const r = await deliverOnce(cfg, `briefing:${date}`, content, { briefingId: briefing.id });
-    await db.briefing.update({ where: { id: briefing.id }, data: { status: "SENT", sentAt: new Date() } });
-    return { status: r, date, items: entries.length };
-  } catch (err) {
-    await db.briefing.update({ where: { id: briefing.id }, data: { status: "FAILED", validationErrors: [`send: ${(err as Error).message}`] as Prisma.InputJsonValue } });
-    throw err;
-  }
 }

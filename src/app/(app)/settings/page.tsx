@@ -1,6 +1,9 @@
+import { headers } from "next/headers";
 import { PageHeader, Panel, StatusDot } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { gmailCredential, googleClient, redirectUri } from "@/lib/google/oauth";
+import { sendTestBriefing } from "./actions";
 
 export const metadata = { title: "Settings" };
 
@@ -14,18 +17,54 @@ function configStatus() {
     { name: "Cron authentication", ok: has("CRON_SECRET"), phase: 1 },
     { name: "Document storage (Vercel Blob)", ok: has("BLOB_STORE_ID") || has("BLOB_READ_WRITE_TOKEN"), phase: 2 },
     { name: "AI model via Vercel AI Gateway", ok: process.env.VERCEL === "1" || has("AI_GATEWAY_API_KEY"), phase: 3 },
-    { name: "Email delivery (Resend)", ok: has("RESEND_API_KEY") && has("EMAIL_FROM"), phase: 5 },
+    { name: "Google OAuth client (Gmail sending)", ok: has("GOOGLE_CLIENT_ID") && has("GOOGLE_CLIENT_SECRET"), phase: 5 },
   ];
 }
 
-export default async function SettingsPage() {
+const MESSAGES: Record<string, string> = {
+  connected: "Gmail connected.",
+  denied: "Gmail access was not granted.",
+  "bad-state": "The sign-in link expired. Try Connect Gmail again.",
+  error: "Connecting Gmail failed; see the audit log.",
+  "not-configured": "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel first.",
+  sent: "Test briefing sent. Check your inbox.",
+  failed: "The test send failed; see Daily Briefings for the error.",
+  invalid: "The test briefing failed validation, so it was not sent.",
+};
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gmail?: string; test?: string }> }) {
   const session = await requireUser();
+  const sp = await searchParams;
+  const notice = MESSAGES[sp.gmail ?? sp.test ?? ""];
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  const [client, gmail] = [googleClient(), await gmailCredential()];
   const user = await db.user.findUnique({ where: { id: session.sub } });
   const env = process.env.VERCEL_ENV ?? "local";
 
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Configuration" title="Settings" />
+      {notice ? <p className="rounded bg-paper px-3 py-2 text-sm text-ink-950">{notice}</p> : null}
+      <Panel title="Email delivery (Gmail)">
+        <div className="space-y-3 text-sm">
+          <p className="flex items-center gap-2">
+            <StatusDot tone={gmail ? "good" : "idle"} />
+            {gmail ? <>Sending from <strong>{gmail.accountEmail}</strong> (permission: send only)</> : client ? "Not connected yet." : "Needs a Google OAuth client first."}
+          </p>
+          <p className="text-xs text-ink-400">
+            Authorized redirect URI for the Google OAuth client: <code className="select-all rounded bg-paper px-1">{redirectUri(origin)}</code>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {client ? <a href="/api/auth/google/start" className="rounded bg-ink-950 px-3 py-1.5 text-white">{gmail ? "Reconnect Gmail" : "Connect Gmail"}</a> : null}
+            {gmail ? (
+              <form action={sendTestBriefing}>
+                <button className="rounded border border-rule px-3 py-1.5">Send test briefing</button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      </Panel>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Account">
           <dl className="grid grid-cols-3 gap-y-2 text-sm">
@@ -34,7 +73,7 @@ export default async function SettingsPage() {
             <dt className="text-ink-400">Time zone</dt>
             <dd className="col-span-2">{user?.timezone}</dd>
             <dt className="text-ink-400">Daily briefing</dt>
-            <dd className="col-span-2">8:00 AM Eastern (active from Phase 5)</dd>
+            <dd className="col-span-2">8:00 AM Eastern</dd>
             <dt className="text-ink-400">Environment</dt>
             <dd className="col-span-2 capitalize">{env}</dd>
           </dl>

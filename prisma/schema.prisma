@@ -764,3 +764,15 @@ model AuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([entityType, entityId])
 }
+
+// OAuth grants for outbound integrations (Gmail send). The refresh token is
+// stored encrypted (AES-256-GCM); it never reaches the browser.
+model OAuthCredential {
+  id                    String   @id @default(cuid())
+  provider              String   @unique
+  accountEmail          String
+  scopes                String
+  encryptedRefreshToken String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}

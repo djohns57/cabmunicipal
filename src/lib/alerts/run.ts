@@ -14,7 +14,7 @@ export async function runAlerts(now = new Date()) {
     where: { isTest: false, priority: "CRITICAL", createdAt: { gte: new Date(now.getTime() - 48 * 3600_000) } },
     include: { sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true } } } } },
   });
-  const cfg = emailConfig();
+  const cfg = await emailConfig();
   const out = { validated: 0, sent: 0, suppressed: 0, failed: 0, emailConfigured: Boolean(cfg) };
 
   for (const item of items) {

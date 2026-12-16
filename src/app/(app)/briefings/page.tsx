@@ -16,7 +16,7 @@ export default async function BriefingsPage() {
     take: 60,
     include: { _count: { select: { items: true } }, notifications: { select: { status: true, sentAt: true, lastError: true } } },
   });
-  const email = Boolean(emailConfig());
+  const email = Boolean(await emailConfig());
   return (
     <div className="space-y-6">
       <PageHeader
