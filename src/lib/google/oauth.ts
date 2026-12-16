@@ -67,8 +67,4 @@ export async function accessToken(): Promise<string> {
 }
 
 /** Google expires grants for apps in Testing status after 7 days. */
-export const TESTING_GRANT_DAYS = 7;
-
-export function grantExpiry(cred: { grantedAt: Date }): Date {
-  return new Date(cred.grantedAt.getTime() + TESTING_GRANT_DAYS * 86400_000);
-}
+export { TESTING_GRANT_DAYS, appPublishedAt, grantExpiry } from "./grant";

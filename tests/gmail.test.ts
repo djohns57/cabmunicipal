@@ -27,3 +27,12 @@ describe("MIME builder", () => {
     expect(m.endsWith("--b_briefing20261216--\r\n")).toBe(true);
   });
 });
+
+describe("grant expiry after publishing", () => {
+  it("expires Testing-era grants after 7 days and not published-era grants", async () => {
+    const { grantExpiry } = await import("@/lib/google/grant");
+    const before = new Date("2026-12-16T01:55:45Z");
+    expect(grantExpiry({ grantedAt: before })?.toISOString()).toBe("2026-12-23T01:55:45.000Z");
+    expect(grantExpiry({ grantedAt: new Date("2026-12-16T02:20:00Z") })).toBeNull();
+  });
+});

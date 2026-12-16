@@ -64,8 +64,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </p>
           {gmail && !gmail.revokedAt ? (
             <p className="text-xs text-ink-700">
-              Granted {formatEastern(gmail.grantedAt)}. While the Google app is in Testing status, Google ends this permission after 7 days, around{" "}
-              <strong>{formatEastern(grantExpiry(gmail))}</strong>. Reconnect before then, or publish the app in Google Cloud to stop the expiry. The briefing reminds you two days ahead.
+              Granted {formatEastern(gmail.grantedAt)}.{" "}
+              {(() => {
+                const expiry = grantExpiry(gmail);
+                return expiry ? (
+                  <>
+                    This permission was granted while the Google app was in Testing status, so Google ends it around{" "}
+                    <strong>{formatEastern(expiry)}</strong>. The app is now published: click Reconnect Gmail once and the new permission will not expire.
+                  </>
+                ) : (
+                  <>The Google app is published, so this permission has no scheduled expiry. It ends only if you revoke it in your Google account.</>
+                );
+              })()}
             </p>
           ) : null}
           {lastTest ? (

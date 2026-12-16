@@ -29,9 +29,10 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
   const input = await buildBriefingInput(date, now, periodStart, periodEnd);
   const entries = input.items;
   const cred = await gmailCredential();
-  if (cred && !cred.revokedAt && grantExpiry(cred).getTime() - now.getTime() < 2.5 * 86400_000) {
+  const expiry = cred && !cred.revokedAt ? grantExpiry(cred) : null;
+  if (expiry && expiry.getTime() - now.getTime() < 2.5 * 86400_000) {
     input.notices = [
-      `Gmail sending permission was granted ${formatEastern(cred.grantedAt)}. If the Google app is still in Testing status, Google ends it around ${formatEastern(grantExpiry(cred))} and briefings will stop. Click Reconnect Gmail in Settings to renew it for another 7 days.`,
+      `Gmail sending permission was granted ${formatEastern(cred!.grantedAt)}, while the Google app was in Testing status, so Google ends it around ${formatEastern(expiry)} and briefings will stop. Click Reconnect Gmail in Settings once; the app is now published, so the new permission does not expire.`,
     ];
   }
   const errors = validateBriefing(input);
