@@ -11,7 +11,7 @@ describe("source registry", () => {
     for (const s of SOURCES) {
       const u = new URL(s.url);
       expect(u.protocol).toBe("https:");
-      if (u.host === "www.youtube.com") expect(channels).toContain(u.searchParams.get("channel_id"));
+      if (u.host === "www.youtube.com") expect(channels).toContain(u.pathname.split("/").pop());
       else expect(official).toContain(u.host);
     }
   });

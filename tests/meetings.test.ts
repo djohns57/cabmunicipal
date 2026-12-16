@@ -67,3 +67,45 @@ describe("Atom feeds (YouTube)", () => {
     expect(items[1].meeting).toBeUndefined();
   });
 });
+
+describe("YouTube Data API uploads", () => {
+  it("maps uploads to videos and links council meetings", async () => {
+    const { parsePlaylist, uploadsPlaylist } = await import("@/lib/sources/adapters/youtube");
+    expect(uploadsPlaylist("UCllL871fs62DOe46YTXER5A")).toBe("UUllL871fs62DOe46YTXER5A");
+    expect(() => uploadsPlaylist("nope")).toThrow();
+    const items = parsePlaylist(
+      {
+        items: [
+          { snippet: { title: "Town Council Meeting December 8, 2026", description: "<script>x</script>" }, contentDetails: { videoId: "abc", videoPublishedAt: "2026-12-09T14:00:00Z" } },
+          { snippet: { title: "Private video" }, contentDetails: { videoId: "zzz" } },
+          { snippet: { title: "Parade" }, contentDetails: { videoId: "def", videoPublishedAt: "2026-12-05T14:00:00Z" } },
+        ],
+      },
+      { meetingBody: "TOWN_COUNCIL", meetingPattern: /council/i },
+    );
+    expect(items.map((i) => i.url)).toEqual(["https://www.youtube.com/watch?v=abc", "https://www.youtube.com/watch?v=def"]);
+    expect(items[0].meeting).toMatchObject({ date: "2026-12-08", body: "TOWN_COUNCIL" });
+    expect(items[0].inline?.body).not.toContain("<script>");
+    expect(items[1].meeting).toBeUndefined();
+  });
+});
+
+describe("Cablecast exclusions and internal titles", () => {
+  it("reads the date from the internal title and excludes other counties", () => {
+    const rules = [{ id: 20, body: "COUNTY_COMMISSION" as const, label: "Board of Commissioners", exclude: "rowan" }];
+    const items = parseCablecastShows(
+      {
+        shows: [
+          { id: 1, cgTitle: "Cabarrus County BOC Regular Meeting", title: "comm261116", eventDate: "2026-11-17T00:00:00", category: 20, vods: [] },
+          { id: 2, cgTitle: "Rowan County BOC Meeting", title: "rowan261102", eventDate: "2026-11-03T00:00:00", category: 20, vods: [] },
+        ],
+      },
+      "https://x/",
+      rules,
+      new Date("2026-12-16T00:00:00Z"),
+    );
+    expect(items[0].meeting).toMatchObject({ date: "2026-11-16", title: "Cabarrus County BOC Regular Meeting" });
+    expect(items[1].meeting).toBeUndefined();
+    expect(items[1].notAMeeting).toBe(true);
+  });
+});

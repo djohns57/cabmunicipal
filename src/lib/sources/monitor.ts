@@ -262,6 +262,7 @@ async function storeItem(
     },
   });
   if (item.meeting) await linkMeeting(source, doc.id, item, isTest);
+  else if (item.notAMeeting) await db.document.update({ where: { id: doc.id }, data: { meetingId: null } });
   return existing ? "changed" : "new";
 }
 
@@ -290,7 +291,7 @@ async function linkMeeting(source: Source, documentId: string, item: DiscoveredI
   const held = startsAt.getTime() <= Date.now() + 12 * 3_600_000;
   const meeting = await db.meeting.upsert({
     where: { organizationId_body_startsAt: { organizationId: source.organizationId, body: ref.body, startsAt } },
-    update: { ...(ref.videoUrl ? { videoUrl: ref.videoUrl } : {}), ...(held ? { status: "HELD" as const } : {}) },
+    update: { title: ref.title.slice(0, 300), ...(ref.videoUrl ? { videoUrl: ref.videoUrl } : {}), ...(held ? { status: "HELD" as const } : {}) },
     create: {
       organizationId: source.organizationId,
       body: ref.body,

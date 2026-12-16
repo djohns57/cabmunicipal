@@ -12,7 +12,8 @@ export default async function MeetingsPage() {
   await requireUser();
   const [meetings, videoSources] = await Promise.all([
     db.meeting.findMany({
-      where: { isTest: false },
+      // A meeting is shown only while an official record is linked to it.
+      where: { isTest: false, documents: { some: {} } },
       orderBy: { startsAt: "desc" },
       take: 100,
       include: {

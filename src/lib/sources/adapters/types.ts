@@ -10,6 +10,8 @@ export type DiscoveredItem = {
   inline?: { mimeType: string; body: string };
   /** Set when the item is the record of a specific meeting (e.g. its video). */
   meeting?: MeetingRef;
+  /** True when the adapter decided this item is not a meeting record: clears an earlier link. */
+  notAMeeting?: boolean;
 };
 
 export type MeetingRef = {

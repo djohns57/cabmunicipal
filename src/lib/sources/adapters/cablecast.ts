@@ -20,7 +20,8 @@ type CablecastShow = {
 type CablecastVod = { id: number; url?: string; isWatchable?: boolean; webVtt?: unknown; length?: number };
 export type CablecastListing = { shows?: CablecastShow[]; vods?: CablecastVod[] };
 
-export type CategoryRule = { id: number; body: MeetingBody; label: string };
+/** `exclude`: titles of other bodies' meetings aired on this channel (e.g. a neighboring county). */
+export type CategoryRule = { id: number; body: MeetingBody; label: string; exclude?: string };
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -33,13 +34,17 @@ export function parseCablecastShows(listing: CablecastListing, apiBase: string, 
     if (!rule) return [];
     const raw = (show.cgTitle || show.title || "").trim();
     if (!raw) return [];
+    const internal = (show.title ?? "").trim();
     const aired = show.eventDate ? new Date(show.eventDate) : undefined;
     const airedOk = aired && !Number.isNaN(aired.getTime()) ? aired : undefined;
     const vod = (show.vods ?? []).map((id) => vods.get(id)).find((v) => v?.url && v.isWatchable !== false);
     const url = `${apiBase.replace(/\/$/, "")}/shows/${show.id}`;
-    const day = meetingDate(raw, airedOk, true);
+    // The display title may omit the date; the internal file title usually has it.
+    const day = meetingDate(`${raw} ${internal}`, airedOk, true);
+    const excluded = rule.exclude ? new RegExp(rule.exclude, "i").test(`${raw} ${internal}`) : false;
     const lines = [
       `Show: ${raw}`,
+      internal && internal !== raw ? `Listing title: ${internal}` : null,
       `Category: ${rule.label}`,
       airedOk ? `Aired: ${airedOk.toISOString()}` : null,
       `Video on demand: ${vod?.url ?? "not published"}`,
@@ -54,9 +59,11 @@ export function parseCablecastShows(listing: CablecastListing, apiBase: string, 
       inline: { mimeType: "text/html", body: `<h1>${escapeHtml(rule.label)}: ${escapeHtml(raw)}</h1>\n<pre>${escapeHtml(lines.join("\n"))}</pre>` },
     };
     // Only past or same-day shows are recorded meetings.
-    if (day && Date.parse(day) <= now.getTime()) {
-      item.meeting = { body: rule.body, date: day, title: `${rule.label} meeting`, videoUrl: vod?.url };
-    }
+    if (excluded) item.notAMeeting = true;
+    else if (day && Date.parse(day) <= now.getTime()) {
+      const title = raw.replace(/\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*$/, "") || `${rule.label} meeting`;
+      item.meeting = { body: rule.body, date: day, title, videoUrl: vod?.url };
+    } else item.notAMeeting = true;
     return [item];
   });
 }
