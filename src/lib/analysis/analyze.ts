@@ -10,7 +10,7 @@ import { AnalysisResult, PROMPT_VERSION, SYSTEM_PROMPT } from "./schema";
 import { addedLines, parseEasternDate, validateItem } from "./validate";
 
 const MAX_CHARS = 40_000;
-const BUDGET_MS = 230_000;
+const BUDGET_MS = 180_000;
 const PER_RUN = 10;
 
 export function analysisModel(): string {

@@ -1,4 +1,4 @@
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;
 
 export const PHASES = [
   { number: 1, name: "Foundation", deliverable: "a deployed application foundation." },

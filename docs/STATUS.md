@@ -19,7 +19,7 @@ The single authoritative plan for the Cabarrus Municipal Intelligence Platform. 
 
 ## Status
 
-**Current phase: 3 — Intelligence Analysis (deployed 2026-12-16)**
+**Current phase: 4 — Issue Lifecycle Tracking (deployed 2026-12-16; awaiting a real trackable item to verify end to end)**
 
 Completed (Phase 1)
 - Scaffold, Prisma schema and migration, Neon `main`/`dev`, auth with rate limiting and audit log, 12-section dashboard shell, production deploy. Owner password set by the owner 2026-12-16.
@@ -41,18 +41,26 @@ Completed (Phase 3)
 - Blob now authenticates with Vercel OIDC + `BLOB_STORE_ID`; `/api/health` reports storage.
 - Production deploys from `main` (owner set GitHub default and Vercel production branch 2026-12-16).
 
+Completed (Phase 4, code)
+- Trackable items: zoning, development, hearings, transportation, utilities, budget and economic development items that are proposals or high/critical priority (never unverified ones).
+- Candidate issues scored by shared case/parcel identifiers, then word overlap; the model decides link / create / none.
+- Status changes need a verbatim quote found in the source text; otherwise the event is recorded without a status change. Low-confidence links stay `SUGGESTED` for owner review.
+- References `HBG-YYYY-NNNN` / `CAB-YYYY-NNNN`; each item tracked once (`track:<itemId>`), run after analysis in the analyze cron.
+- UI: Issues (open / decided), issue page with evidence timeline, owner confirm/reject of suggested links and manual status changes (audited), Development Tracker.
+- Not yet verified on production data: the 3 items collected so far are routine and not trackable. Verification waits for source access (hearing notices, agendas).
+
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
 - Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner chose (2026-12-16): request access from county/town IT (drafts given to owner) and use email subscriptions meanwhile (Phase 5).
 - Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 
 Next implementation task
-- Phase 4: issue lifecycle tracking (link items to issues, status timeline, development tracker).
+- Phase 5: email delivery (Resend, needs owner's API key and sending domain), daily 8 AM briefing with validation, critical alerts, official email subscriptions as a source.
 
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 48/48 tests, `next build` pass.
+- Local: typecheck, lint, 52/52 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
@@ -63,7 +71,7 @@ Test evidence (2026-12-15, Phase 1)
 - [x] 1 Foundation — deployed foundation 
 - [x] 2 Source Monitoring — built and running; 8 of 9 sources blocked by publisher bot protection (decision pending)
 - [x] 3 Intelligence Analysis — live; limited by source access
-- [ ] 4 Issue Lifecycle Tracking
+- [~] 4 Issue Lifecycle Tracking — deployed; end-to-end check waits for trackable source data
 - [ ] 5 Email and Alerts
 - [ ] 6 Meeting Intelligence
 - [ ] 7 Production Hardening

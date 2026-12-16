@@ -1,13 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runAnalysis } from "@/lib/analysis/analyze";
 import { isAuthorizedCron } from "@/lib/auth/cron";
+import { runTracking } from "@/lib/issues/track";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
-// Vercel Cron, every 15 minutes offset from the monitor. Analyzes newly
-// collected document versions; each version is analyzed once.
+// Vercel Cron, every 15 minutes offset from the monitor: analyze newly
+// collected document versions, then link the resulting items to issues.
 export async function GET(req: NextRequest) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  return NextResponse.json(await runAnalysis());
+  const analysis = await runAnalysis();
+  const tracking = await runTracking({ budgetMs: 50_000 });
+  return NextResponse.json({ analysis, tracking });
 }
