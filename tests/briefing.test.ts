@@ -49,3 +49,14 @@ describe("briefing notices", () => {
     expect(b.html).toContain("Reconnect Gmail soon");
   });
 });
+
+describe("briefing meetings", () => {
+  it("lists newly posted meeting recordings and validates their dates", () => {
+    const meetings = [{ date: "2026-12-14", body: "Harrisburg Town Council", title: "Town Council Meeting <Dec 14>", url: "https://app.example/meetings/m1" }];
+    const b = composeBriefing(input({ meetings }));
+    expect(b.text).toContain("MEETING RECORDINGS POSTED");
+    expect(b.html).toContain("Town Council Meeting &lt;Dec 14&gt;");
+    expect(validateBriefing(input({ meetings }))).toEqual([]);
+    expect(validateBriefing(input({ meetings: [{ ...meetings[0], date: "Dec 14" }] }))).toHaveLength(1);
+  });
+});

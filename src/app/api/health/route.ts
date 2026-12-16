@@ -13,8 +13,13 @@ export async function GET() {
       : Promise.resolve("not configured"),
   ]);
   const ok = database === "ok";
+  // Freshness of the scheduled monitor (no data, just whether the pipeline is moving).
+  const lastMonitor = ok
+    ? await db.processingJob.findFirst({ where: { type: "monitor", status: "SUCCEEDED" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }).catch(() => null)
+    : null;
+  const monitor = !lastMonitor?.finishedAt ? "unknown" : Date.now() - lastMonitor.finishedAt.getTime() < 2 * 3_600_000 ? "fresh" : "stale";
   return Response.json(
-    { status: ok && storage === "ok" ? "ok" : ok ? "degraded" : "down", database, storage, latencyMs: Date.now() - started },
+    { status: ok && storage === "ok" && monitor === "fresh" ? "ok" : ok ? "degraded" : "down", database, storage, monitor, latencyMs: Date.now() - started },
     { status: ok ? 200 : 503 },
   );
 }

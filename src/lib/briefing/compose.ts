@@ -14,6 +14,8 @@ export type BriefingEntry = {
   isTest: boolean;
 };
 export type UpcomingEntry = { when: string; headline: string };
+/** A meeting record newly found in an official video source (date and body only, no content claims). */
+export type MeetingEntry = { date: string; body: string; title: string; url: string | null };
 export type BriefingInput = {
   date: string; // YYYY-MM-DD Eastern
   appUrl: string;
@@ -22,6 +24,7 @@ export type BriefingInput = {
   sources: BriefingSourceHealth[];
   /** System notices shown first, e.g. an expiring email permission. */
   notices?: string[];
+  meetings?: MeetingEntry[];
 };
 
 const SECTIONS = [
@@ -50,6 +53,9 @@ export function validateBriefing(input: BriefingInput): string[] {
   if (new Set(input.items.map((e) => e.id)).size !== input.items.length) errors.push("Duplicate items");
   if (input.sources.length === 0) errors.push("Source health missing");
   if (input.items.length > 60) errors.push("Too many items (over 60)");
+  for (const m of input.meetings ?? []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date)) errors.push(`Bad meeting date: ${m.title}`);
+  }
   return errors;
 }
 
@@ -89,6 +95,14 @@ export function composeBriefing(input: BriefingInput): { subject: string; html: 
       );
       text.push(`- [${e.priority}] ${e.headline}`, `  ${e.whatHappened}`, ...(e.quote ? [`  "${e.quote}"`] : []), `  AI analysis: ${e.whyItMatters}`, `  Source: ${e.sourceUrl}`, "");
     }
+  }
+  if (input.meetings?.length) {
+    html.push(
+      `<h2 style="font-size:17px;border-bottom:1px solid #ddd">Meeting recordings posted</h2><ul>`,
+      ...input.meetings.map((m) => `<li>${esc(m.date)} · ${esc(m.body)}: ${m.url ? `<a href="${esc(m.url)}">${esc(m.title)}</a>` : esc(m.title)}</li>`),
+      `</ul>`,
+    );
+    text.push("MEETING RECORDINGS POSTED", ...input.meetings.map((m) => `- ${m.date} ${m.body}: ${m.title}${m.url ? ` (${m.url})` : ""}`), "");
   }
   if (input.upcoming.length) {
     html.push(`<h2 style="font-size:17px;border-bottom:1px solid #ddd">Coming up</h2><ul>`, ...input.upcoming.map((u) => `<li>${esc(u.when)}: ${esc(u.headline)}</li>`), `</ul>`);

@@ -66,6 +66,12 @@ In progress (Phase 6)
 - Transcription pipeline built (owner chose 2026-12-16 to transcribe Board of Education video): ffmpeg windows through a loopback Range proxy, Whisper via AI Gateway, one job per 20-minute window, 360 audio-minutes/day cap, no speaker identification. First production run 02:45 UTC stopped correctly at the robots check: `reflect-cabarrus.cablecast.tv/robots.txt` says "Media is off-limits to everyone". The files also redirect to frontdoor.cabarrus.cablecast.tv (no robots.txt), but using that to bypass the publisher's stated rule would be circumvention, so no recording is transcribed until the county grants permission. (A manual feasibility test before this check downloaded one recording once.)
 - Not built yet: agenda items and outcomes (agenda and minutes pages are blocked).
 
+Started (Phase 7)
+- Daily briefing lists meeting recordings posted in the period (meetings held in the last 14 days only, so tonight's backfill doesn't flood it) and warns when monitoring has not completed a run in 3 hours.
+- Operational self-checks after every analyze run: stalled monitor (>2 h), stalled analysis (>6 h), briefing not sent by 10 AM Eastern (with the validation errors), 5+ jobs exhausting retries in 24 h. Each emails the owner at most once per day.
+- `/api/health` also reports monitor freshness.
+- Backups: Neon Launch plan point-in-time restore (project hidden-glitter-58754697); originals in private Blob keyed by content hash.
+
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
 - Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner chose (2026-12-16): request access from county/town IT (drafts given to owner) and use email subscriptions meanwhile (Phase 5).
@@ -77,7 +83,7 @@ Next implementation task
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 75/75 tests, `next build` pass.
+- Local: typecheck, lint, 80/80 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
@@ -91,4 +97,4 @@ Test evidence (2026-12-15, Phase 1)
 - [~] 4 Issue Lifecycle Tracking — deployed; end-to-end check waits for trackable source data
 - [x] 5 Email and Alerts — live via Gmail; Google app published 2026-12-16
 - [~] 6 Meeting Intelligence — county meetings live from Cablecast; YouTube, agendas and transcription pending
-- [ ] 7 Production Hardening
+- [~] 7 Production Hardening — self-checks and alerting started

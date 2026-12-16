@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { runAlerts } from "@/lib/alerts/run";
 import { runAnalysis } from "@/lib/analysis/analyze";
 import { isAuthorizedCron } from "@/lib/auth/cron";
+import { runOpsChecks } from "@/lib/ops/checks";
 import { runTracking } from "@/lib/issues/track";
 
 export const maxDuration = 300;
@@ -14,5 +15,6 @@ export async function GET(req: NextRequest) {
   const analysis = await runAnalysis();
   const tracking = await runTracking({ budgetMs: 50_000 });
   const alerts = await runAlerts();
-  return NextResponse.json({ analysis, tracking, alerts });
+  const ops = await runOpsChecks().catch((e) => ({ error: String(e) }));
+  return NextResponse.json({ analysis, tracking, alerts, ops });
 }

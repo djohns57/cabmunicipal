@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { deliverOnce } from "@/lib/email/deliver";
 import { emailConfig } from "@/lib/email/provider";
 import { gmailCredential, grantExpiry } from "@/lib/google/oauth";
+import { BODY_LABEL } from "@/lib/meetings/labels";
 import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
 import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry, type BriefingInput } from "./compose";
 
@@ -32,6 +33,7 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
   const expiry = cred && !cred.revokedAt ? grantExpiry(cred) : null;
   if (expiry && expiry.getTime() - now.getTime() < 2.5 * 86400_000) {
     input.notices = [
+      ...(input.notices ?? []),
       `Gmail sending permission was granted ${formatEastern(cred!.grantedAt)}, while the Google app was in Testing status, so Google ends it around ${formatEastern(expiry)} and briefings will stop. Click Reconnect Gmail in Settings once; the app is now published, so the new permission does not expire.`,
     ];
   }
@@ -66,7 +68,7 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
 }
 
 export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date): Promise<BriefingInput> {
-  const [items, upcoming, sources] = await Promise.all([
+  const [items, upcoming, sources, meetings, lastMonitor] = await Promise.all([
     db.intelligenceItem.findMany({
       where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd } },
       orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
@@ -80,6 +82,14 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
       select: { headline: true, eventAt: true },
     }),
     db.source.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { name: true, monitoringStatus: true, lastSuccessAt: true, checks: { orderBy: { startedAt: "desc" }, take: 1, select: { errorMessage: true } } } }),
+    // Recently held meetings first recorded in this period (backfill of older ones stays on the Meetings page).
+    db.meeting.findMany({
+      where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, startsAt: { gte: new Date(now.getTime() - 14 * 86400_000), lte: now } },
+      orderBy: { startsAt: "desc" },
+      take: 10,
+      select: { id: true, body: true, title: true, startsAt: true },
+    }),
+    db.processingJob.findFirst({ where: { type: "monitor", status: "SUCCEEDED" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
   ]);
 
   const entries: BriefingEntry[] = items.map((i) => ({
@@ -95,10 +105,17 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
     sourceUrl: i.sources[0]?.document.canonicalUrl ?? null,
     isTest: i.isTest,
   }));
+  const notices: string[] = [];
+  const lastRun = lastMonitor?.finishedAt;
+  if (!lastRun || now.getTime() - lastRun.getTime() > 3 * 3600_000) {
+    notices.push(`Source monitoring has not completed a run since ${lastRun ? formatEastern(lastRun) : "it was set up"}. New developments may be missing from this briefing.`);
+  }
   return {
     date,
     appUrl: appUrl(),
     items: entries,
+    notices,
+    meetings: meetings.map((m) => ({ date: easternDate(m.startsAt), body: BODY_LABEL[m.body], title: m.title, url: `${appUrl()}/meetings/${m.id}` })),
     upcoming: upcoming.map((u) => ({ when: formatEastern(u.eventAt!), headline: u.headline })),
     sources: sources.map((s) => ({ name: s.name, status: s.monitoringStatus, lastSuccessAt: s.lastSuccessAt, note: s.monitoringStatus === "MONITORED" ? null : (s.checks[0]?.errorMessage ?? null) })),
   };
