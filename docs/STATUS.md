@@ -19,7 +19,7 @@ The single authoritative plan for the Cabarrus Municipal Intelligence Platform. 
 
 ## Status
 
-**Current phase: 5 — Email and Alerts (Gmail sending live 2026-12-16)**
+**Current phase: 6 — Meeting Intelligence (in progress, 2026-12-16)**
 
 Completed (Phase 1)
 - Scaffold, Prisma schema and migration, Neon `main`/`dev`, auth with rate limiting and audit log, 12-section dashboard shell, production deploy. Owner password set by the owner 2026-12-16.
@@ -54,8 +54,16 @@ Completed (Phase 5)
 - Critical alerts need a verified quote; one alert per item; same-headline repeats within 24 h suppressed.
 - Email provider interface: Gmail via OAuth (owner's account, `gmail.send` only, refresh token sealed with AES-256-GCM in `OAuthCredential`); Resend kept as an alternative.
 - Send-once: `Notification.idempotencyKey`; a send whose outcome is unknown is not retried blindly.
-- Google app is in Testing status (publishing blocked in the Google console), so Google ends the grant after 7 days: Settings shows the expiry date, the briefing warns 2.5 days ahead, and an expired grant is marked revoked and reported instead of failing silently.
+- Google app published ("In production", unverified, owner's account only) around 02:10 UTC 2026-12-16. Grants made after that have no scheduled expiry; the earlier Testing-status grant lapses about 2026-12-22, and Settings and the briefing say so until the owner reconnects. An expired grant is marked revoked and reported instead of failing silently.
+- Public `/about` and `/privacy` pages for the Google consent screen (no sign-in needed).
 - Evidence: owner connected Gmail 01:55 UTC; 6 test briefings accepted by the Gmail API (Notification rows SENT with Gmail message ids).
+
+In progress (Phase 6)
+- Sources: county Cablecast API (`cablecast` adapter; Commissioners and Board of Education categories) live and `MONITORED`; first run 02:15 UTC found 38 shows and created 35 meetings. Commissioner shows publish no video file; Board of Education shows have MP4s without captions. Shows of other counties' boards (Rowan) are not linked as Cabarrus meetings.
+- YouTube: `youtube.com/robots.txt` disallows the public channel feeds (the first run recorded `BLOCKED_BY_ROBOTS`), so both channels use the official YouTube Data API (`youtube-api` adapter) and stay `FAILING` until `YOUTUBE_API_KEY` is set. YouTube video is never downloaded.
+- Meetings come only from official records naming the body and date (from the publisher's title, else the air date). Start times are not published, so pages show dates only. Video listings are not sent to AI analysis.
+- Meetings page and meeting detail page (recording, source records, agenda items, transcript).
+- Not built yet: agenda items and outcomes (agenda and minutes pages are blocked); transcription (choice put to the owner: only Board of Education video files may be downloaded).
 
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
@@ -63,12 +71,12 @@ Blocked
 - Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 
 Next implementation task
-- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Then Phase 6 (meeting intelligence) and official email subscriptions as a source.
+- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Phase 6: YouTube API key from owner, transcription per owner's choice, agendas once access is granted.
 
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 60/60 tests, `next build` pass.
+- Local: typecheck, lint, 69/69 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
@@ -80,6 +88,6 @@ Test evidence (2026-12-15, Phase 1)
 - [x] 2 Source Monitoring — built and running; 8 of 9 sources blocked by publisher bot protection (decision pending)
 - [x] 3 Intelligence Analysis — live; limited by source access
 - [~] 4 Issue Lifecycle Tracking — deployed; end-to-end check waits for trackable source data
-- [x] 5 Email and Alerts — live via Gmail; Testing-status grant must be renewed weekly until the Google app is published
-- [ ] 6 Meeting Intelligence
+- [x] 5 Email and Alerts — live via Gmail; Google app published 2026-12-16
+- [~] 6 Meeting Intelligence — county meetings live from Cablecast; YouTube, agendas and transcription pending
 - [ ] 7 Production Hardening
