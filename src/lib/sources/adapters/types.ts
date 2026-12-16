@@ -1,4 +1,4 @@
-import type { DocumentKind } from "@/generated/prisma/client";
+import type { DocumentKind, MeetingBody } from "@/generated/prisma/client";
 import type { PoliteFetcher } from "../fetcher";
 
 /** One document found at a source. `inline` carries content that arrived with the listing. */
@@ -8,6 +8,16 @@ export type DiscoveredItem = {
   kind: DocumentKind;
   publishedAt?: Date;
   inline?: { mimeType: string; body: string };
+  /** Set when the item is the record of a specific meeting (e.g. its video). */
+  meeting?: MeetingRef;
+};
+
+export type MeetingRef = {
+  body: MeetingBody;
+  /** Eastern calendar date, YYYY-MM-DD. */
+  date: string;
+  title: string;
+  videoUrl?: string;
 };
 
 export type AdapterContext = {

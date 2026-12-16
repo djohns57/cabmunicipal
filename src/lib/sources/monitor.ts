@@ -9,6 +9,7 @@ import { ADAPTERS } from "./adapters";
 import type { DiscoveredItem } from "./adapters/types";
 import { EXTRACTOR_VERSION, htmlToText, isPdf, pdfToText, sha256, type Extraction } from "./extract";
 import { PoliteFetcher, SourceAccessError } from "./fetcher";
+import { parseEasternDate } from "@/lib/analysis/validate";
 import { isDue, monitorSlot, nextMonitoringState } from "./status";
 
 const SOURCE_BUDGET_MS = 200_000; // stop starting sources after this
@@ -260,6 +261,7 @@ async function storeItem(
       ...(twin ? { duplicateOfId: twin.documentId } : {}),
     },
   });
+  if (item.meeting) await linkMeeting(source, doc.id, item, isTest);
   return existing ? "changed" : "new";
 }
 
@@ -274,4 +276,30 @@ async function storeOriginal(slug: string, hash: string, bytes: Uint8Array, mime
     contentType: mimeType,
   });
   return blob.url;
+}
+
+/**
+ * Upsert the meeting a document records (one per organization, body and Eastern
+ * date) and link the document to it. The time of day is not published in these
+ * feeds, so startsAt is noon Eastern on the meeting date and pages show the date only.
+ */
+async function linkMeeting(source: Source, documentId: string, item: DiscoveredItem, isTest: boolean) {
+  const ref = item.meeting!;
+  const startsAt = parseEasternDate(ref.date);
+  if (!startsAt) return;
+  const held = startsAt.getTime() <= Date.now() + 12 * 3_600_000;
+  const meeting = await db.meeting.upsert({
+    where: { organizationId_body_startsAt: { organizationId: source.organizationId, body: ref.body, startsAt } },
+    update: { ...(ref.videoUrl ? { videoUrl: ref.videoUrl } : {}), ...(held ? { status: "HELD" as const } : {}) },
+    create: {
+      organizationId: source.organizationId,
+      body: ref.body,
+      title: ref.title.slice(0, 300),
+      startsAt,
+      status: held ? "HELD" : "SCHEDULED",
+      videoUrl: ref.videoUrl,
+      isTest,
+    },
+  });
+  await db.document.update({ where: { id: documentId }, data: { meetingId: meeting.id } });
 }

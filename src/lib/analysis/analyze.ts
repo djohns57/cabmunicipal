@@ -25,6 +25,8 @@ export async function runAnalysis(opts: { limit?: number } = {}): Promise<Analyz
     where: {
       isTest: false,
       duplicateOfId: null,
+      // Video listings carry titles only; meetings are tracked on the Meetings page.
+      kind: { not: "VIDEO" },
       latestVersion: { extractionStatus: "EXTRACTED" },
       source: { active: true },
     },
