@@ -1,0 +1,88 @@
+// Daily briefing: built for the America/New_York date, validated, then sent
+// once. Vercel Cron calls at 12:00 and 13:00 UTC; only the call that falls in
+// the 8 AM Eastern hour proceeds, so DST needs no schedule change.
+import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
+import { deliverOnce } from "@/lib/email/deliver";
+import { emailConfig } from "@/lib/email/provider";
+import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
+import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry } from "./compose";
+
+export function appUrl(): string {
+  return process.env.APP_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+}
+
+export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
+  const now = opts.now ?? new Date();
+  if (!opts.force && !isBriefingHour(now)) return { status: "skipped", reason: "not 8 AM Eastern" };
+  const date = easternDate(now);
+
+  const existing = await db.briefing.findUnique({ where: { briefingDate: date } });
+  if (existing?.status === "SENT") return { status: "skipped", reason: `briefing ${date} already sent` };
+
+  const previous = await db.briefing.findFirst({ where: { status: "SENT", isTest: false, briefingDate: { lt: date } }, orderBy: { briefingDate: "desc" } });
+  const periodStart = previous?.periodEnd ?? new Date(now.getTime() - 24 * 3600_000);
+  const periodEnd = now;
+
+  const [items, upcoming, sources] = await Promise.all([
+    db.intelligenceItem.findMany({
+      where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd } },
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+      take: 60,
+      include: { sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true } } } } },
+    }),
+    db.intelligenceItem.findMany({
+      where: { isTest: false, eventAt: { gte: now, lte: new Date(now.getTime() + 7 * 86400_000) } },
+      orderBy: { eventAt: "asc" },
+      take: 15,
+      select: { headline: true, eventAt: true },
+    }),
+    db.source.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { name: true, monitoringStatus: true, lastSuccessAt: true, checks: { orderBy: { startedAt: "desc" }, take: 1, select: { errorMessage: true } } } }),
+  ]);
+
+  const entries: BriefingEntry[] = items.map((i) => ({
+    id: i.id,
+    headline: i.headline,
+    priority: i.priority,
+    category: i.category,
+    evidenceType: i.evidenceType,
+    whatHappened: i.whatHappened,
+    quote: i.sources[0]?.excerpt ?? null,
+    whyItMatters: i.whyItMatters,
+    sourceTitle: i.sources[0]?.document.title ?? null,
+    sourceUrl: i.sources[0]?.document.canonicalUrl ?? null,
+    isTest: i.isTest,
+  }));
+  const input = {
+    date,
+    appUrl: appUrl(),
+    items: entries,
+    upcoming: upcoming.map((u) => ({ when: formatEastern(u.eventAt!), headline: u.headline })),
+    sources: sources.map((s) => ({ name: s.name, status: s.monitoringStatus, lastSuccessAt: s.lastSuccessAt, note: s.monitoringStatus === "MONITORED" ? null : (s.checks[0]?.errorMessage ?? null) })),
+  };
+  const errors = validateBriefing(input);
+  const content = composeBriefing(input);
+
+  const briefing = await db.briefing.upsert({
+    where: { briefingDate: date },
+    update: { periodStart, periodEnd, subject: content.subject, html: content.html, text: content.text, status: errors.length ? "VALIDATION_FAILED" : "READY", validationErrors: errors.length ? errors : undefined },
+    create: { briefingDate: date, periodStart, periodEnd, subject: content.subject, html: content.html, text: content.text, status: errors.length ? "VALIDATION_FAILED" : "READY", validationErrors: errors.length ? errors : undefined },
+  });
+  await db.briefingItem.deleteMany({ where: { briefingId: briefing.id } });
+  if (entries.length) {
+    await db.briefingItem.createMany({ data: entries.map((e, position) => ({ briefingId: briefing.id, intelligenceItemId: e.id, section: sectionFor(e), position })) });
+  }
+  if (errors.length) return { status: "validation_failed", date, errors };
+
+  const cfg = emailConfig();
+  if (!cfg) return { status: "ready_not_sent", date, reason: "email not configured (RESEND_API_KEY, EMAIL_FROM)" };
+  try {
+    const r = await deliverOnce(cfg, `briefing:${date}`, content, { briefingId: briefing.id });
+    await db.briefing.update({ where: { id: briefing.id }, data: { status: "SENT", sentAt: new Date() } });
+    return { status: r, date, items: entries.length };
+  } catch (err) {
+    await db.briefing.update({ where: { id: briefing.id }, data: { status: "FAILED", validationErrors: [`send: ${(err as Error).message}`] as Prisma.InputJsonValue } });
+    throw err;
+  }
+}

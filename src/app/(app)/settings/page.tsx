@@ -14,7 +14,7 @@ function configStatus() {
     { name: "Cron authentication", ok: has("CRON_SECRET"), phase: 1 },
     { name: "Document storage (Vercel Blob)", ok: has("BLOB_STORE_ID") || has("BLOB_READ_WRITE_TOKEN"), phase: 2 },
     { name: "AI model via Vercel AI Gateway", ok: process.env.VERCEL === "1" || has("AI_GATEWAY_API_KEY"), phase: 3 },
-    { name: "Email delivery (Resend)", ok: has("RESEND_API_KEY"), phase: 5 },
+    { name: "Email delivery (Resend)", ok: has("RESEND_API_KEY") && has("EMAIL_FROM"), phase: 5 },
   ];
 }
 
