@@ -128,3 +128,19 @@ describe("PoliteFetcher", () => {
     expect(waits.every((w) => w > 0 && w <= 1000)).toBe(true);
   });
 });
+
+describe("PoliteFetcher block reporting", () => {
+  it("names Akamai edge blocks and keeps a hint for unknown 403s", async () => {
+    const f = new PoliteFetcher({
+      minDelayMs: 0,
+      fetchImpl: async (url) =>
+        url.endsWith("/robots.txt")
+          ? new Response("", { status: 404 })
+          : url.includes("akamai")
+            ? new Response("<h1>Access Denied</h1>Reference #18.abc", { status: 403, headers: { server: "AkamaiGHost" } })
+            : new Response("<p>Forbidden by policy</p>", { status: 403, headers: { server: "nginx" } }),
+    });
+    await expect(f.get("https://akamai.example/x")).rejects.toMatchObject({ outcome: "INACCESSIBLE", message: expect.stringMatching(/Akamai/) });
+    await expect(f.get("https://other.example/x")).rejects.toMatchObject({ message: expect.stringMatching(/nginx.*Forbidden by policy/) });
+  });
+});

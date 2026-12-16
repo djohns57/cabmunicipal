@@ -102,8 +102,22 @@ export class PoliteFetcher {
           res.status,
         );
       }
+      const akamai =
+        /akamai/i.test(res.headers.get("server") ?? "") || /access denied[\s\S]*reference\s*#/i.test(body);
+      if (akamai) {
+        throw new SourceAccessError(
+          "INACCESSIBLE",
+          `Blocked by the site's Akamai edge protection (HTTP ${res.status}) for this server's network. Not circumvented.`,
+          res.status,
+        );
+      }
       const outcome = [401, 403, 451].includes(res.status) ? "INACCESSIBLE" : "FAILED";
-      throw new SourceAccessError(outcome, `HTTP ${res.status} from ${target.host}`, res.status);
+      const hint = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+      throw new SourceAccessError(
+        outcome,
+        `HTTP ${res.status} from ${target.host} (server: ${res.headers.get("server") ?? "unknown"})${hint ? `: ${hint}` : ""}`,
+        res.status,
+      );
     }
 
     const declared = Number(res.headers.get("content-length") ?? 0);
