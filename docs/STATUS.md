@@ -19,7 +19,7 @@ The single authoritative plan for the Cabarrus Municipal Intelligence Platform. 
 
 ## Status
 
-**Current phase: 4 — Issue Lifecycle Tracking (deployed 2026-12-16; awaiting a real trackable item to verify end to end)**
+**Current phase: 5 — Email and Alerts (Gmail sending live 2026-12-16)**
 
 Completed (Phase 1)
 - Scaffold, Prisma schema and migration, Neon `main`/`dev`, auth with rate limiting and audit log, 12-section dashboard shell, production deploy. Owner password set by the owner 2026-12-16.
@@ -49,18 +49,26 @@ Completed (Phase 4, code)
 - UI: Issues (open / decided), issue page with evidence timeline, owner confirm/reject of suggested links and manual status changes (audited), Development Tracker.
 - Not yet verified on production data: the 3 items collected so far are routine and not trackable. Verification waits for source access (hearing notices, agendas).
 
+Completed (Phase 5)
+- Daily briefing for the Eastern date, validated before any send; cron :00/:20/:40 of 12 and 13 UTC gated to the 8 AM Eastern hour, so retries stay in that hour and DST needs no change.
+- Critical alerts need a verified quote; one alert per item; same-headline repeats within 24 h suppressed.
+- Email provider interface: Gmail via OAuth (owner's account, `gmail.send` only, refresh token sealed with AES-256-GCM in `OAuthCredential`); Resend kept as an alternative.
+- Send-once: `Notification.idempotencyKey`; a send whose outcome is unknown is not retried blindly.
+- Google app is in Testing status (publishing blocked in the Google console), so Google ends the grant after 7 days: Settings shows the expiry date, the briefing warns 2.5 days ahead, and an expired grant is marked revoked and reported instead of failing silently.
+- Evidence: owner connected Gmail 01:55 UTC; 6 test briefings accepted by the Gmail API (Notification rows SENT with Gmail message ids).
+
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
 - Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner chose (2026-12-16): request access from county/town IT (drafts given to owner) and use email subscriptions meanwhile (Phase 5).
 - Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 
 Next implementation task
-- Phase 5: email delivery (Resend, needs owner's API key and sending domain), daily 8 AM briefing with validation, critical alerts, official email subscriptions as a source.
+- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Then Phase 6 (meeting intelligence) and official email subscriptions as a source.
 
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 52/52 tests, `next build` pass.
+- Local: typecheck, lint, 60/60 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
@@ -72,6 +80,6 @@ Test evidence (2026-12-15, Phase 1)
 - [x] 2 Source Monitoring — built and running; 8 of 9 sources blocked by publisher bot protection (decision pending)
 - [x] 3 Intelligence Analysis — live; limited by source access
 - [~] 4 Issue Lifecycle Tracking — deployed; end-to-end check waits for trackable source data
-- [ ] 5 Email and Alerts
+- [x] 5 Email and Alerts — live via Gmail; Testing-status grant must be renewed weekly until the Google app is published
 - [ ] 6 Meeting Intelligence
 - [ ] 7 Production Hardening
