@@ -264,7 +264,8 @@ async function storeItem(
 }
 
 async function storeOriginal(slug: string, hash: string, bytes: Uint8Array, mimeType: string): Promise<string | null> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+  // Vercel OIDC + BLOB_STORE_ID in deployments; a read-write token only for local runs.
+  if (!process.env.BLOB_STORE_ID && !process.env.BLOB_READ_WRITE_TOKEN) return null;
   const ext = mimeType === "application/pdf" ? "pdf" : mimeType.includes("html") ? "html" : mimeType.includes("xml") ? "xml" : "bin";
   const blob = await put(`sources/${slug}/${hash}.${ext}`, Buffer.from(bytes), {
     access: "private",
