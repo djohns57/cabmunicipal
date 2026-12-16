@@ -60,10 +60,11 @@ Completed (Phase 5)
 
 In progress (Phase 6)
 - Sources: county Cablecast API (`cablecast` adapter; Commissioners and Board of Education categories) live and `MONITORED`; first run 02:15 UTC found 38 shows and created 35 meetings. Commissioner shows publish no video file; Board of Education shows have MP4s without captions. Shows of other counties' boards (Rowan) are not linked as Cabarrus meetings.
-- YouTube: `youtube.com/robots.txt` disallows the public channel feeds (the first run recorded `BLOCKED_BY_ROBOTS`), so both channels use the official YouTube Data API (`youtube-api` adapter) and stay `FAILING` until `YOUTUBE_API_KEY` is set. YouTube video is never downloaded.
+- YouTube: `youtube.com/robots.txt` disallows the public channel feeds (first run recorded `BLOCKED_BY_ROBOTS`), so both channels use the official YouTube Data API (`youtube-api` adapter, owner added `YOUTUBE_API_KEY`). 02:45 UTC run: both `SUCCESS_CHANGED`, 25 uploads each; Harrisburg Town Council and Cabarrus Commissioner meetings now linked by date (Commissioner meetings carry both the Cablecast and YouTube records). YouTube video is never downloaded.
 - Meetings come only from official records naming the body and date (from the publisher's title, else the air date). Start times are not published, so pages show dates only. Video listings are not sent to AI analysis.
 - Meetings page and meeting detail page (recording, source records, agenda items, transcript).
-- Not built yet: agenda items and outcomes (agenda and minutes pages are blocked); transcription (choice put to the owner: only Board of Education video files may be downloaded).
+- Transcription pipeline built (owner chose 2026-12-16 to transcribe Board of Education video): ffmpeg windows through a loopback Range proxy, Whisper via AI Gateway, one job per 20-minute window, 360 audio-minutes/day cap, no speaker identification. First production run 02:45 UTC stopped correctly at the robots check: `reflect-cabarrus.cablecast.tv/robots.txt` says "Media is off-limits to everyone". The files also redirect to frontdoor.cabarrus.cablecast.tv (no robots.txt), but using that to bypass the publisher's stated rule would be circumvention, so no recording is transcribed until the county grants permission. (A manual feasibility test before this check downloaded one recording once.)
+- Not built yet: agenda items and outcomes (agenda and minutes pages are blocked).
 
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
@@ -71,12 +72,12 @@ Blocked
 - Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 
 Next implementation task
-- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Phase 6: YouTube API key from owner, transcription per owner's choice, agendas once access is granted.
+- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Phase 6: ask county IT for permission to transcribe Cablecast recordings and to allowlist the monitor; agendas once access is granted. Static IPs ($100/month) awaiting owner decision.
 
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 69/69 tests, `next build` pass.
+- Local: typecheck, lint, 76/76 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
