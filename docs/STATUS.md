@@ -19,7 +19,7 @@ The single authoritative plan for the Cabarrus Municipal Intelligence Platform. 
 
 ## Status
 
-**Current phase: 2 — Source Monitoring (built and deployed; most sources blocked by the publishers' bot protection)**
+**Current phase: 3 — Intelligence Analysis (deployed 2026-12-16)**
 
 Completed (Phase 1)
 - Scaffold, Prisma schema and migration, Neon `main`/`dev`, auth with rate limiting and audit log, 12-section dashboard shell, production deploy. Owner password set by the owner 2026-12-16.
@@ -32,16 +32,27 @@ Completed (Phase 2)
 - Registry: access notes per source; Harrisburg News Flash RSS added. UI: source health summary, per-source check history and documents, Public Notices list, document page with provenance and archived original (signed-in only).
 - `main` branch created 2026-12-16 (owner approved).
 
+Completed (Phase 3)
+- Analysis via AI SDK `generateObject` through AI Gateway (`AI_MODEL`, default `openai/gpt-5-mini`), structured output validated by zod.
+- Facts (`whatHappened`, verbatim `supportingQuote`) are stored apart from AI interpretation (`whyItMatters`, `implications`), which the UI labels "AI analysis".
+- Every quote is checked against the source text; an unverifiable quote downgrades the item to `UNVERIFIED`, low confidence, never `CRITICAL`. Unparseable dates are dropped.
+- Changed pages are analyzed on their added lines only. One analysis per document version (`analyze:<versionId>`), items keyed by version + headline.
+- `/api/cron/analyze` at :07/:22/:37/:52. Feed (priority/category filters), Search (items + full document text), Calendar (dates stated in sources).
+- Blob now authenticates with Vercel OIDC + `BLOB_STORE_ID`; `/api/health` reports storage.
+- Production deploys from `main` (owner set GitHub default and Vercel production branch 2026-12-16).
+
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
-- Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner decision pending: request access from county/town IT (recommended), email subscriptions, or rerouting (not recommended).
-- Owner to set GitHub default branch and Vercel production branch to `main` (not settable from the build environment).
+- Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner chose (2026-12-16): request access from county/town IT (drafts given to owner) and use email subscriptions meanwhile (Phase 5).
+- Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 
 Next implementation task
-- Phase 3: AI analysis of collected documents (fact / proposal / AI interpretation separated), via AI SDK + Gateway.
+- Phase 4: issue lifecycle tracking (link items to issues, status timeline, development tracker).
 
 Test evidence (2026-12-16)
-- Local: typecheck, lint, 41/41 tests, `next build` pass.
+- Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
+- `/api/health` on production: database ok, storage ok (OIDC).
+- Local: typecheck, lint, 48/48 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
@@ -51,7 +62,7 @@ Test evidence (2026-12-15, Phase 1)
 
 - [x] 1 Foundation — deployed foundation 
 - [x] 2 Source Monitoring — built and running; 8 of 9 sources blocked by publisher bot protection (decision pending)
-- [ ] 3 Intelligence Analysis
+- [x] 3 Intelligence Analysis — live; limited by source access
 - [ ] 4 Issue Lifecycle Tracking
 - [ ] 5 Email and Alerts
 - [ ] 6 Meeting Intelligence
