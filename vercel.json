@@ -2,5 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run vercel-build",
   "regions": ["iad1"],
-  "crons": [{ "path": "/api/cron/monitor", "schedule": "*/15 * * * *" }]
+  "crons": [
+    { "path": "/api/cron/monitor", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/analyze", "schedule": "7,22,37,52 * * * *" }
+  ]
 }
