@@ -77,7 +77,7 @@ Next implementation task
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 76/76 tests, `next build` pass.
+- Local: typecheck, lint, 75/75 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
