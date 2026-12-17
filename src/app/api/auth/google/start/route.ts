@@ -1,24 +1,27 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth/session";
-import { GMAIL_SCOPES, googleClient, redirectUri } from "@/lib/google/oauth";
+import { googleClient, PURPOSE, redirectUri, type OAuthPurpose } from "@/lib/google/oauth";
 
 export const dynamic = "force-dynamic";
 
-// Starts Google OAuth for sending mail from the owner's Gmail (gmail.send only).
+// Starts Google OAuth: purpose=send (owner's Gmail, gmail.send only) or
+// purpose=notices (a dedicated inbox for official subscriptions, gmail.readonly).
 export async function GET(req: NextRequest) {
   await requireUser();
   const c = googleClient();
   if (!c) return NextResponse.redirect(new URL("/settings?gmail=not-configured", req.url));
-  const state = randomBytes(24).toString("base64url");
+  const purpose: OAuthPurpose = req.nextUrl.searchParams.get("purpose") === "notices" ? "notices" : "send";
+  const state = `${purpose}.${randomBytes(24).toString("base64url")}`;
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: c.id,
     redirect_uri: redirectUri(req.nextUrl.origin),
     response_type: "code",
-    scope: GMAIL_SCOPES.join(" "),
+    scope: PURPOSE[purpose].scopes.join(" "),
     access_type: "offline",
-    prompt: "consent",
+    // The notices inbox is a different account: always show the account chooser.
+    prompt: purpose === "notices" ? "consent select_account" : "consent",
     include_granted_scopes: "false",
     state,
   }).toString();

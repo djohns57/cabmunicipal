@@ -101,12 +101,14 @@ async function checkSource(
   const result: SourceRunResult = { slug: source.slug, outcome: "FAILED", itemsFound: 0, newDocuments: 0, changedDocuments: 0, deferred: 0 };
   let httpStatus: number | undefined;
   let listingHash: string | undefined;
+  let note: string | undefined;
 
   try {
     const adapter = ADAPTERS[source.adapterKey!];
     if (!adapter) throw new SourceAccessError("FAILED", `Unknown adapter "${source.adapterKey}"`);
     const discovery = await adapter.discover({ fetcher, sourceUrl: source.url, config });
     httpStatus = discovery.httpStatus;
+    note = discovery.note;
     result.itemsFound = discovery.items.length;
     listingHash = sha256(discovery.items.map((i) => i.url).sort().join("\n"));
 
@@ -154,7 +156,7 @@ async function checkSource(
         itemsFound: result.itemsFound,
         newDocuments: result.newDocuments,
         changedDocuments: result.changedDocuments,
-        errorMessage: result.error ?? (result.deferred ? `${result.deferred} new documents deferred to the next run (per-run limit)` : null),
+        errorMessage: result.error ?? (result.deferred ? `${result.deferred} new documents deferred to the next run (per-run limit)` : note ?? null),
       },
     }),
     db.source.update({

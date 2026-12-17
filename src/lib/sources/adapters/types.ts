@@ -28,7 +28,7 @@ export type AdapterContext = {
   config: Record<string, unknown>;
 };
 
-export type Discovery = { items: DiscoveredItem[]; httpStatus: number };
+export type Discovery = { items: DiscoveredItem[]; httpStatus: number; /** Recorded on the check, e.g. skipped messages. */ note?: string };
 
 export interface SourceAdapter {
   key: string;

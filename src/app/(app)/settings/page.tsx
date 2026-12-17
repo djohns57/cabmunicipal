@@ -3,7 +3,7 @@ import { PageHeader, Panel, StatusDot } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/submit-button";
-import { gmailCredential, googleClient, grantExpiry, redirectUri } from "@/lib/google/oauth";
+import { gmailCredential, googleClient, grantExpiry, noticesCredential, redirectUri } from "@/lib/google/oauth";
 import { formatEastern } from "@/lib/time/eastern";
 import { sendTestBriefing } from "./actions";
 
@@ -25,6 +25,8 @@ function configStatus() {
 
 const MESSAGES: Record<string, string> = {
   connected: "Gmail connected.",
+  "notices-connected": "Notices inbox connected (read-only). New official emails are checked every 15 minutes.",
+  "notices-same-account": "That is the account that sends your briefings. Connect the separate inbox you created for notices.",
   denied: "Gmail access was not granted.",
   "bad-state": "The sign-in link expired. Try Connect Gmail again.",
   error: "Connecting Gmail failed; see the audit log.",
@@ -41,7 +43,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const notice = MESSAGES[sp.gmail ?? sp.test ?? ""];
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
-  const [client, gmail] = [googleClient(), await gmailCredential()];
+  const [client, gmail, inbox] = [googleClient(), await gmailCredential(), await noticesCredential()];
+  const emailSources = await db.source.findMany({
+    where: { retrievalMethod: "EMAIL_SUBSCRIPTION" },
+    orderBy: { name: "asc" },
+    select: { name: true, monitoringStatus: true, lastSuccessAt: true, _count: { select: { documents: true } }, checks: { orderBy: { startedAt: "desc" }, take: 1, select: { errorMessage: true } } },
+  });
   const lastTest = await db.notification.findFirst({ where: { idempotencyKey: { startsWith: "test-briefing:" } }, orderBy: { createdAt: "desc" } });
   const user = await db.user.findUnique({ where: { id: session.sub } });
   const env = process.env.VERCEL_ENV ?? "local";
@@ -95,6 +102,50 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </form>
             ) : null}
           </div>
+        </div>
+      </Panel>
+      <Panel title="Official email notices inbox">
+        <div className="space-y-3 text-sm">
+          <p className="flex items-center gap-2">
+            <StatusDot tone={inbox ? (inbox.revokedAt ? "bad" : "good") : "idle"} />
+            {inbox ? (
+              inbox.revokedAt ? (
+                <>Permission for <strong>{inbox.accountEmail}</strong> expired or was revoked. Click Reconnect notices inbox.</>
+              ) : (
+                <>Reading official notices from <strong>{inbox.accountEmail}</strong> (permission: read only)</>
+              )
+            ) : (
+              "Not connected yet."
+            )}
+          </p>
+          <p className="text-xs text-ink-700">
+            The town and county websites block this app, so it reads their official email subscriptions instead. Use a separate Google account created only for these
+            subscriptions, never your personal inbox. Only messages that Gmail confirms really came from the town or county (or their mailing service, naming them) are stored.
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-700">
+            <li>Create a new Gmail account for notices.</li>
+            <li>
+              With that address, subscribe at{" "}
+              <a className="underline" href="https://www.harrisburgnc.gov/list.aspx" target="_blank" rel="noreferrer">Harrisburg Notify Me</a> (Agenda Center, News Flash, Alert Center, Calendar) and{" "}
+              <a className="underline" href="https://www.cabarruscounty.us/Connect-with-CabCo/Stay-Informed/CabCo-UPDATE-Newsletter" target="_blank" rel="noreferrer">CabCo UPDATE</a> and{" "}
+              <a className="underline" href="https://www.cabarruscounty.us/Government/Departments/Communications-and-Outreach/CabCoALERT" target="_blank" rel="noreferrer">CabCoALERT</a> (email option).
+            </li>
+            <li>Confirm each subscription from that inbox, then click Connect notices inbox below and pick that account.</li>
+          </ol>
+          <ul className="space-y-1 text-xs">
+            {emailSources.map((s) => (
+              <li key={s.name}>
+                {s.name}: {s.monitoringStatus.toLowerCase().replace(/_/g, " ")}, {s._count.documents} notice{s._count.documents === 1 ? "" : "s"} stored
+                {s.lastSuccessAt ? `, last checked ${formatEastern(s.lastSuccessAt)}` : ""}
+                {s.checks[0]?.errorMessage ? <span className="text-ink-400"> ({s.checks[0].errorMessage})</span> : null}
+              </li>
+            ))}
+          </ul>
+          {client ? (
+            <a href="/api/auth/google/start?purpose=notices" className="inline-block rounded bg-ink-950 px-3 py-1.5 text-white">
+              {inbox ? "Reconnect notices inbox" : "Connect notices inbox"}
+            </a>
+          ) : null}
         </div>
       </Panel>
       <div className="grid gap-6 lg:grid-cols-2">

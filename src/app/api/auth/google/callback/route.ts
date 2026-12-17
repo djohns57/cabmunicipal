@@ -19,11 +19,13 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   if (!code) return done(req.nextUrl.searchParams.get("error") === "access_denied" ? "denied" : "error");
   try {
-    const email = await exchangeCode(code, req.nextUrl.origin);
-    await audit({ actor: session.email, userId: session.sub, action: "gmail.connected", details: { account: email } });
-    return done("connected");
+    const purpose = state.startsWith("notices.") ? "notices" : "send";
+    const email = await exchangeCode(code, req.nextUrl.origin, purpose);
+    await audit({ actor: session.email, userId: session.sub, action: purpose === "notices" ? "notices_inbox.connected" : "gmail.connected", details: { account: email } });
+    return done(purpose === "notices" ? "notices-connected" : "connected");
   } catch (err) {
-    await audit({ actor: session.email, userId: session.sub, action: "gmail.connect_failed", details: { error: (err as Error).message.slice(0, 300) } });
-    return done("error");
+    const message = (err as Error).message.slice(0, 300);
+    await audit({ actor: session.email, userId: session.sub, action: "gmail.connect_failed", details: { error: message } });
+    return done(message.includes("separate Google account") ? "notices-same-account" : "error");
   }
 }

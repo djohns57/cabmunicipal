@@ -73,6 +73,11 @@ Started (Phase 7)
 - `/api/health` also reports monitor freshness.
 - Backups: Neon Launch plan point-in-time restore (project hidden-glitter-58754697); originals in private Blob keyed by content hash.
 
+Email subscriptions as a source (owner's choice 2026-12-17: dedicated inbox)
+- `gmail-notices` adapter reads a separate Google account connected read-only (`gmail.readonly`, provider `google-notices`); connecting the briefing-sending account here is refused.
+- A message is stored only if Gmail's own Authentication-Results (mx.google.com) show DMARC or DKIM pass for an allowed official domain (harrisburgnc.gov, cabarruscounty.us) or for the government's mailing service (CivicPlus, GovDelivery/Granicus, Everbridge, Constant Contact, Mailchimp) with the town or county named. Skipped messages are counted on the source check.
+- Two sources, checked every 15 minutes; notices are analyzed like any document. They stay FAILING until the owner connects the inbox and subscribes (steps in Settings).
+
 Blocked
 - Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
 - Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner chose (2026-12-16): request access from county/town IT (drafts given to owner) and use email subscriptions meanwhile (Phase 5).
@@ -84,7 +89,7 @@ Next implementation task
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
 - `/api/health` on production: database ok, storage ok (OIDC).
-- Local: typecheck, lint, 81/81 tests, `next build` pass.
+- Local: typecheck, lint, 85/85 tests, `next build` pass.
 - Production cron run 00:00 UTC: Harrisburg News Flash `SUCCESS_CHANGED` (HTTP 200, 3 items, 3 new documents, status `MONITORED`); 4 Harrisburg pages `INACCESSIBLE` (Cloudflare 403); 4 Cabarrus pages `INACCESSIBLE` (HTTP 403).
 
 Test evidence (2026-12-15, Phase 1)
