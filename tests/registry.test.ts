@@ -6,7 +6,7 @@ describe("source registry", () => {
     expect(new Set(SOURCES.map((s) => s.slug)).size).toBe(SOURCES.length);
   });
   it("uses official https URLs: the two government domains or their official channels", () => {
-    const official = ["www.harrisburgnc.gov", "www.cabarruscounty.us", "frontdoor.cabarrus.cablecast.tv"];
+    const official = ["www.harrisburgnc.gov", "www.cabarruscounty.us", "frontdoor.cabarrus.cablecast.tv", "docs.cabarruscounty.us"];
     const channels = ["UC12VKyPPNvwXAFqkMxF2Rgw", "UCllL871fs62DOe46YTXER5A"]; // linked from the official sites
     for (const s of SOURCES) {
       const u = new URL(s.url);

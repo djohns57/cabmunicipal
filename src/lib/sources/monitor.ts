@@ -7,7 +7,7 @@ import type { CheckOutcome, Prisma, Source } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { ADAPTERS } from "./adapters";
 import type { DiscoveredItem } from "./adapters/types";
-import { EXTRACTOR_VERSION, htmlToText, isPdf, pdfToText, sha256, type Extraction } from "./extract";
+import { docxToText, EXTRACTOR_VERSION, htmlToText, isDocxBytes, isPdf, isPdfBytes, pdfToText, sha256, type Extraction } from "./extract";
 import { PoliteFetcher, SourceAccessError } from "./fetcher";
 import { parseEasternDate } from "@/lib/analysis/validate";
 import { isDue, monitorSlot, nextMonitoringState } from "./status";
@@ -201,8 +201,13 @@ async function storeItem(
     bytes = res.bytes;
     mimeType = res.contentType || "application/octet-stream";
     contentHash = sha256(bytes);
-    if (isPdf(mimeType, item.url)) extraction = await pdfToText(bytes);
-    else if (mimeType.includes("html")) {
+    if (isPdf(mimeType, item.url) || isPdfBytes(bytes)) {
+      mimeType = "application/pdf";
+      extraction = await pdfToText(bytes);
+    } else if (isDocxBytes(bytes)) {
+      mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      extraction = docxToText(bytes);
+    } else if (mimeType.includes("html")) {
       const text = htmlToText(res.text());
       extraction = text ? { status: "EXTRACTED", text, error: null } : { status: "FAILED", text: null, error: "No readable text" };
     } else extraction = { status: "UNSUPPORTED", text: null, error: `No extractor for ${mimeType}` };
@@ -271,7 +276,7 @@ async function storeItem(
 async function storeOriginal(slug: string, hash: string, bytes: Uint8Array, mimeType: string): Promise<string | null> {
   // Vercel OIDC + BLOB_STORE_ID in deployments; a read-write token only for local runs.
   if (!process.env.BLOB_STORE_ID && !process.env.BLOB_READ_WRITE_TOKEN) return null;
-  const ext = mimeType === "application/pdf" ? "pdf" : mimeType.includes("html") ? "html" : mimeType.includes("xml") ? "xml" : "bin";
+  const ext = mimeType === "application/pdf" ? "pdf" : mimeType.includes("wordprocessingml") ? "docx" : mimeType.includes("html") ? "html" : mimeType.includes("xml") ? "xml" : "bin";
   const blob = await put(`sources/${slug}/${hash}.${ext}`, Buffer.from(bytes), {
     access: "private",
     addRandomSuffix: false,

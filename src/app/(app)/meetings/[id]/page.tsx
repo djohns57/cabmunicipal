@@ -8,6 +8,45 @@ import { BODY_LABEL } from "@/lib/meetings/labels";
 import { formatTimestamp, type Segment } from "@/lib/transcripts/segments";
 import { isTranscribable } from "@/lib/transcripts/eligible";
 
+const OUTCOME_LABEL: Record<string, string> = {
+  PENDING: "on the agenda",
+  APPROVED: "approved",
+  APPROVED_AMENDED: "approved as amended",
+  REJECTED: "rejected",
+  DEFERRED: "deferred",
+  WITHDRAWN: "withdrawn",
+  TABLED: "tabled",
+  NO_ACTION: "no action",
+  INFORMATIONAL: "information only",
+  UNKNOWN: "outcome not recorded",
+};
+
+type DocState = { kind: string; latestVersion: { extractionStatus: string; extractionError: string | null } | null };
+
+/** Why there are no agenda items for this meeting, from what we actually hold. */
+function agendaGap(body: string, docs: DocState[]): string {
+  const records = docs.filter((d) => d.kind === "MINUTES" || d.kind === "AGENDA");
+  if (records.some((d) => d.latestVersion?.extractionStatus === "UNSUPPORTED" && d.latestVersion.extractionError?.startsWith("No text layer"))) {
+    return "The official record is a scanned PDF with no text. It is queued to be read by OCR, then its items are extracted (both run hourly).";
+  }
+  if (records.some((d) => d.latestVersion?.extractionStatus === "EXTRACTED")) {
+    return "The official record is stored and queued; items and outcomes are extracted hourly.";
+  }
+  if (records.length) return "The official record could not be read (see the source record for the error).";
+  switch (body) {
+    case "COUNTY_COMMISSION":
+      return "Adopted minutes come from the county's public archive, usually a month or two after the meeting once the Board approves them. Agendas are not available: the county website blocks automated access and the archive's agenda folder stops in 2022.";
+    case "PLANNING_BOARD":
+      return "Agendas and minutes come from the county's public archive when the clerk files them.";
+    case "TOWN_COUNCIL":
+      return "Harrisburg's Agenda Center blocks automated access. Agendas arrive only if the town emails them through Notify Me.";
+    case "SCHOOL_BOARD":
+      return "Board of Education agendas and minutes are not published in any source the monitor can reach, so no items or outcomes are available.";
+    default:
+      return "No agenda or minutes for this meeting are available from the sources monitored.";
+  }
+}
+
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser();
   const { id } = await params;
@@ -15,7 +54,10 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       organization: { select: { name: true } },
-      documents: { orderBy: { firstSeenAt: "asc" }, include: { source: { select: { name: true } } } },
+      documents: {
+        orderBy: { firstSeenAt: "asc" },
+        include: { source: { select: { name: true } }, latestVersion: { select: { extractionStatus: true, extractionError: true, extractorVersion: true } } },
+      },
       agendaItems: { orderBy: { itemNumber: "asc" } },
       transcripts: { orderBy: { createdAt: "desc" } },
     },
@@ -49,13 +91,25 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
       </Panel>
       <Panel title="Agenda items and outcomes">
         {m.agendaItems.length === 0 ? (
-          <EmptyState title="No agenda items extracted">Agendas and minutes for this body are not yet reachable by the monitor, so no items, votes or outcomes are shown.</EmptyState>
+          <EmptyState title="No agenda items yet">{agendaGap(m.body, m.documents)}</EmptyState>
         ) : (
-          <ul className="space-y-2 text-sm">
-            {m.agendaItems.map((a) => (
-              <li key={a.id}>{a.itemNumber ? `${a.itemNumber}. ` : ""}{a.title} · {a.outcome.toLowerCase()}</li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <p className="text-xs text-ink-400">
+              Read from the official {m.documents.some((d) => d.kind === "MINUTES") ? "minutes" : "agenda"} by AI. Every title, excerpt, outcome and vote is copied from the document and was
+              checked word for word against its text; an outcome without such a quote shows as unknown. Open the source record to confirm.
+            </p>
+            <ul className="space-y-3 text-sm">
+              {m.agendaItems.map((a) => (
+                <li key={a.id} className="space-y-1">
+                  <p>
+                    <span className="font-medium">{a.itemNumber ? `${a.itemNumber}. ` : ""}{a.title}</span>
+                    <span className="text-ink-400"> · {OUTCOME_LABEL[a.outcome]}{a.isPublicHearing ? " · public hearing" : ""}</span>
+                  </p>
+                  {a.outcomeEvidence ? <p className="text-ink-700">“{a.outcomeEvidence}”</p> : a.sourceExcerpt ? <p className="text-ink-700">“{a.sourceExcerpt}”</p> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </Panel>
       <Panel title="Transcript">
@@ -65,8 +119,10 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
             return (
               <EmptyState title="No transcript">
                 {isTranscribable(m.videoUrl)
-                  ? "This recording is queued for transcription (runs hourly)."
-                  : "Only county-hosted video files are transcribed. YouTube recordings are linked, not downloaded."}
+                  ? "Transcription is built but paused: the county's video server (its robots.txt) does not allow automated downloads of media files. It starts on its own once the county allows it."
+                  : m.videoUrl
+                    ? "YouTube recordings are linked, not downloaded, and their captions can only be downloaded by the channel owner, so no transcript is made."
+                    : "No recording file is published for this meeting."}
               </EmptyState>
             );
           }

@@ -64,7 +64,10 @@ In progress (Phase 6)
 - Meetings come only from official records naming the body and date (from the publisher's title, else the air date). Start times are not published, so pages show dates only. Video listings are not sent to AI analysis.
 - Meetings page and meeting detail page (recording, source records, agenda items, transcript).
 - Transcription pipeline built (owner chose 2026-12-16 to transcribe Board of Education video): ffmpeg windows through a loopback Range proxy, Whisper via AI Gateway, one job per 20-minute window, 360 audio-minutes/day cap, no speaker identification. First production run 02:45 UTC stopped correctly at the robots check: `reflect-cabarrus.cablecast.tv/robots.txt` says "Media is off-limits to everyone". The files also redirect to frontdoor.cabarrus.cablecast.tv (no robots.txt), but using that to bypass the publisher's stated rule would be circumvention, so no recording is transcribed until the county grants permission. (A manual feasibility test before this check downloaded one recording once.)
-- Not built yet: agenda items and outcomes (agenda and minutes pages are blocked).
+- Agenda items and outcomes (2026-12-17): the county's public Laserfiche archive (docs.cabarruscounty.us, not behind Akamai, no robots.txt) publishes an official RSS feed per folder. New `laserfiche-folder` adapter follows the newest year folders. Sources: Board of Commissioners minutes (2026 through the 2 Nov work session), Planning and Zoning minutes, Planning and Zoning agendas. Commissioners' agendas are not in the archive after 2022, and the county site is blocked, so commissioner items come from adopted minutes (usually a month or two after the meeting).
+- Files are Word (.docx, read directly) or PDF. Scanned PDFs (no text layer) are read by OCR with the AI model when the source allows it (`adapterConfig.ocr`); the version's `extractorVersion` says `ocr-1 <model>`. Job keys `ocr:<versionId>`.
+- Agenda extraction (`agenda:<versionId>`, prompt `agenda-1`) runs hourly in the transcribe cron for agendas/minutes linked to a meeting. Every title, excerpt, outcome quote and vote wording must be found verbatim in the text; an outcome without a found quote is stored as UNKNOWN, and an agenda never sets an outcome.
+- Not available: Board of Education agendas/minutes (no reachable source), Harrisburg agendas (Cloudflare; only via Notify Me email), YouTube captions (downloadable only by the channel owner), Cablecast chapters/captions (none published). The meeting page states the specific reason for each gap.
 
 Started (Phase 7)
 - Daily briefing lists meeting recordings posted in the period (meetings held in the last 14 days only, so tonight's backfill doesn't flood it) and warns when monitoring has not completed a run in 3 hours.
@@ -84,7 +87,7 @@ Blocked
 - Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 
 Next implementation task
-- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Phase 6: ask county IT for permission to transcribe Cablecast recordings and to allowlist the monitor; agendas once access is granted. Static IPs ($100/month) awaiting owner decision.
+- First scheduled briefing: 2026-12-16 8:00 AM Eastern. Phase 6: ask county IT for permission to transcribe Cablecast recordings and to allowlist the monitor. Verify the first archive minutes, OCR and agenda extraction in production. Static IPs ($100/month) awaiting owner decision.
 
 Test evidence (2026-12-16)
 - Phase 3 production run 00:22 UTC: 3 News Flash documents analyzed, 3 items, all quotes verified; one model-supplied date (\"1214-28-28\") rejected by validation. ~2.3k tokens per document.
