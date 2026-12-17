@@ -61,3 +61,18 @@ export function messageBody(payload: Part): { html: string } | null {
   if (text) return { html: `<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` };
   return null;
 }
+
+// Subscription housekeeping (sign-up confirmations, welcome and unsubscribe
+// notices) is not municipal information and must not become a document.
+const HOUSEKEEPING = [
+  /\bconfirm (your )?(email|subscription|sign[- ]?up)\b/i,
+  /\b(you are|you're|you have been) (now )?(subscribed|unsubscribed)\b/i,
+  /\bsubscription (confirmed|confirmation|updated|preferences)\b/i,
+  /\bverify (your )?(email|account|address)\b/i,
+  /\bwelcome to\b/i,
+  /\b(account|profile) (created|activated|registration)\b/i,
+];
+
+export function isSubscriptionHousekeeping(subject: string) {
+  return HOUSEKEEPING.some((re) => re.test(subject));
+}

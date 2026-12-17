@@ -4,7 +4,7 @@
 // inbox only. Each verified message becomes a document; its body is the text.
 import type { DocumentKind } from "@/generated/prisma/client";
 import { SourceAccessError } from "../fetcher";
-import { messageBody, verifySender, type SenderRule } from "../email-verify";
+import { isSubscriptionHousekeeping, messageBody, verifySender, type SenderRule } from "../email-verify";
 import type { DiscoveredItem, SourceAdapter } from "./types";
 import { str } from "./types";
 
@@ -49,6 +49,10 @@ export const gmailNoticesAdapter: SourceAdapter = {
       const headers = m.payload?.headers ?? [];
       const h = (n: string) => headers.filter((x) => x.name.toLowerCase() === n).map((x) => x.value);
       const subject = (h("subject")[0] ?? "(no subject)").trim();
+      if (isSubscriptionHousekeeping(subject)) {
+        skipped.push(`${subject}: subscription housekeeping, not a notice`);
+        continue;
+      }
       const body = m.payload ? messageBody(m.payload as never) : null;
       if (!body) {
         skipped.push(`${subject}: no readable body`);
