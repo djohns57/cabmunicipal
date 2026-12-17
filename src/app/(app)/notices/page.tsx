@@ -20,7 +20,7 @@ export default async function NoticesPage() {
       <PageHeader
         eyebrow="Official documents"
         title="Public Notices"
-        description="Notices and announcements collected from official sources, newest first. These are source documents as published; analysis and priority arrive in Phase 3."
+        description="Notices and announcements collected from official sources, newest first. These are source documents as published; AI analysis and priority are on the Intelligence Feed."
       />
       {docs.length === 0 ? (
         <EmptyState title="No notices collected yet">The monitor runs every 15 minutes; see Sources for each source&apos;s health.</EmptyState>

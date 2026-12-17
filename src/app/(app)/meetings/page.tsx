@@ -22,7 +22,7 @@ export default async function MeetingsPage() {
       },
     }),
     db.source.findMany({
-      where: { category: "MEETING_VIDEO", active: true },
+      where: { category: { in: ["MEETING_VIDEO", "AGENDAS_MINUTES", "PLANNING_ZONING"] }, adapterKey: { in: ["cablecast", "youtube-api", "laserfiche-folder"] }, active: true },
       orderBy: { name: "asc" },
       select: { slug: true, name: true, monitoringStatus: true, lastSuccessAt: true },
     }),
@@ -33,7 +33,7 @@ export default async function MeetingsPage() {
       <PageHeader
         eyebrow="Meeting intelligence"
         title="Meetings & Agendas"
-        description="Meetings found in official video channels, newest first. A meeting is listed only when an official source names it and its date. Dates are Eastern; start times are not published in these feeds."
+        description="Meetings found in official video channels and the county's document archive, newest first. A meeting is listed only when an official source names it and its date. Dates are Eastern; start times are not published in these feeds."
       />
       <section className="rounded-xl border border-rule bg-white px-5 py-4 text-sm text-ink-700">
         <p className="font-medium text-ink-950">Where meetings come from</p>
@@ -48,11 +48,11 @@ export default async function MeetingsPage() {
           ))}
         </ul>
         <p className="mt-3 text-xs text-ink-400">
-          Agendas and minutes: the county and town agenda pages are blocked to automated access (access requested), so agenda items and recorded votes are not extracted yet. Transcripts: not yet produced.
+          Agenda items and outcomes are read from the county archive&apos;s minutes and agendas (Board of Commissioners minutes, Planning and Zoning agendas and minutes); every outcome is quoted from the official record. Not available: Harrisburg agendas (town site blocks automated access), Board of Education agendas, and transcripts (the county&apos;s video server does not allow automated downloads). Each meeting page says what is missing and why.
         </p>
       </section>
       {meetings.length === 0 ? (
-        <EmptyState title="No meetings recorded yet">Meetings appear after the video sources above are checked successfully.</EmptyState>
+        <EmptyState title="No meetings recorded yet">Meetings appear after the sources above are checked successfully.</EmptyState>
       ) : (
         <ul className="divide-y divide-rule rounded-xl border border-rule bg-white">
           {meetings.map((m) => (

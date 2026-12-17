@@ -46,11 +46,11 @@ export class PoliteFetcher {
     this.lastRequest.set(host, Date.now());
   }
 
-  private raw(url: string, accept: string) {
+  private raw(url: string, accept: string, timeoutMs = TIMEOUT_MS) {
     return (this.opts.fetchImpl ?? fetch)(url, {
       headers: { "user-agent": USER_AGENT, accept },
       redirect: "follow",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
   }
@@ -81,7 +81,8 @@ export class PoliteFetcher {
     return p;
   }
 
-  async get(url: string, accept = "*/*"): Promise<FetchedResource> {
+  /** `timeoutMs` covers the whole download (default 25 s; large archive files need longer). */
+  async get(url: string, accept = "*/*", opts: { timeoutMs?: number } = {}): Promise<FetchedResource> {
     const target = new URL(url);
     const rules = await this.rulesFor(target.origin);
     if (!isAllowed(rules, target.pathname + target.search)) {
@@ -91,7 +92,7 @@ export class PoliteFetcher {
 
     let res: Response;
     try {
-      res = await this.raw(url, accept);
+      res = await this.raw(url, accept, opts.timeoutMs);
     } catch (err) {
       throw new SourceAccessError("FAILED", `Network error: ${(err as Error).message}`);
     }

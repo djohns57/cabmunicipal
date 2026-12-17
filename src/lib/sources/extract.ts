@@ -43,7 +43,7 @@ export async function pdfToText(bytes: Uint8Array): Promise<Extraction> {
     const { text, totalPages } = await extractText(pdf, { mergePages: true });
     const clean = normalizeText(text);
     if (!clean) {
-      return { status: "UNSUPPORTED", text: null, error: `No text layer in ${totalPages}-page PDF (scanned image). OCR is not implemented yet.` };
+      return { status: "UNSUPPORTED", text: null, error: `No text layer in ${totalPages}-page PDF (scanned image).` };
     }
     return { status: "EXTRACTED", text: clean, error: null };
   } catch (err) {

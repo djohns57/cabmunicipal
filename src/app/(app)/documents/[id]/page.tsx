@@ -26,8 +26,13 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       <PageHeader
         eyebrow={`${label(doc.kind)} · ${doc.source.name}`}
         title={doc.title}
-        description="Source document as retrieved. This is the official text, not analysis; AI analysis arrives in Phase 3."
+        description="Source document as retrieved. This is the official text, not analysis; any AI analysis of it is listed separately in the Intelligence Feed."
       />
+      {v?.extractorVersion?.startsWith("ocr") ? (
+        <p className="rounded bg-unverified-bg px-3 py-2 text-sm text-unverified">
+          This file is a scanned image. Its text below was read by OCR ({v.extractorVersion.split(" ")[1] ?? "AI model"}) and may contain misread words. Check the original file before quoting it.
+        </p>
+      ) : null}
       {doc.isTest ? <p className="rounded bg-unverified-bg px-3 py-2 text-sm text-unverified">Test record: not part of production intelligence.</p> : null}
       {doc.duplicateOf ? (
         <p className="text-sm text-ink-700">

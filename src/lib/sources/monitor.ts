@@ -114,6 +114,7 @@ async function checkSource(
 
     const maxNew = typeof config.maxNewPerRun === "number" ? config.maxNewPerRun : DEFAULT_MAX_NEW;
     let fetchedNew = 0;
+    const itemErrors: string[] = [];
     for (const item of discovery.items) {
       const existing = await db.document.findUnique({
         where: { sourceId_canonicalUrl: { sourceId: source.id, canonicalUrl: item.url } },
@@ -129,10 +130,21 @@ async function checkSource(
         continue;
       }
       if (!item.inline) fetchedNew++;
-      const change = await storeItem(source, item, existing, fetcher, config, isTest);
-      if (change === "new") result.newDocuments++;
-      if (change === "changed") result.changedDocuments++;
+      try {
+        const change = await storeItem(source, item, existing, fetcher, config, isTest);
+        if (change === "new") result.newDocuments++;
+        if (change === "changed") result.changedDocuments++;
+      } catch (err) {
+        // One unreadable linked file must not stop the rest of the listing, but it
+        // is reported on the check, and a run that stored nothing counts as FAILED.
+        if (item.inline || !(err instanceof SourceAccessError) || err.outcome !== "FAILED") throw err;
+        itemErrors.push(`${item.title}: ${err.message}`);
+      }
     }
+    if (itemErrors.length) {
+      note = [`${itemErrors.length} file(s) not stored: ${itemErrors.slice(0, 3).join("; ")}`, note].filter(Boolean).join(" | ");
+    }
+    if (itemErrors.length && !result.newDocuments && !result.changedDocuments) throw new SourceAccessError("FAILED", note!);
     result.outcome = result.newDocuments || result.changedDocuments ? "SUCCESS_CHANGED" : "SUCCESS_NO_CHANGE";
   } catch (err) {
     if (err instanceof SourceAccessError) {
@@ -197,7 +209,7 @@ async function storeItem(
     extraction = text ? { status: "EXTRACTED", text, error: null } : { status: "FAILED", text: null, error: "No readable text" };
     contentHash = sha256(text); // hash readable text, not volatile markup
   } else {
-    const res = await fetcher.get(item.url);
+    const res = await fetcher.get(item.url, "*/*", { timeoutMs: typeof config.fetchTimeoutMs === "number" ? config.fetchTimeoutMs : undefined });
     bytes = res.bytes;
     mimeType = res.contentType || "application/octet-stream";
     contentHash = sha256(bytes);

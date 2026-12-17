@@ -25,7 +25,7 @@ export default async function OverviewPage() {
         <Stat
           label="Sources monitored"
           value={`${monitored} / ${o.sources.totalActive}`}
-          note={monitored === 0 ? "Adapters arrive in Phase 2" : failing ? `${failing} need attention` : "All reporting"}
+          note={monitored === 0 ? "No source has a successful check yet" : failing ? `${failing} need attention` : "All reporting"}
           tone={failing ? "warn" : monitored ? "good" : "default"}
         />
         <Stat
@@ -36,7 +36,7 @@ export default async function OverviewPage() {
         <Stat
           label="Last briefing"
           value={o.lastBriefing ? o.lastBriefing.briefingDate : "None yet"}
-          note={o.lastBriefing ? o.lastBriefing.status.toLowerCase().replace("_", " ") : "Daily 8:00 AM ET from Phase 5"}
+          note={o.lastBriefing ? o.lastBriefing.status.toLowerCase().replace("_", " ") : "Daily at 8:00 AM ET"}
         />
         <Stat label="Failed jobs (7 days)" value={o.failedJobs} tone={o.failedJobs ? "bad" : "default"} />
       </div>
@@ -64,7 +64,7 @@ export default async function OverviewPage() {
           </Panel>
           <Panel title="Latest intelligence" aside={<Link href="/feed" className="text-xs text-ink-400 hover:text-ink-950">Feed →</Link>}>
             {o.latestItems.length === 0 ? (
-              <EmptyState title="No intelligence items yet">Source collection begins in Phase 2 and analysis in Phase 3.</EmptyState>
+              <EmptyState title="No intelligence items yet">Items appear when a monitored source publishes something relevant and it has been analyzed.</EmptyState>
             ) : (
               <ul className="divide-y divide-rule">
                 {o.latestItems.map((i) => (
