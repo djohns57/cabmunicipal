@@ -6,6 +6,13 @@ import { SESSION_COOKIE, verifySession } from "@/lib/auth/token";
 export async function proxy(request: NextRequest) {
   const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
   if (session) return NextResponse.next();
+  // Starting Google OAuth is a browser navigation: send the user to sign in
+  // first and come back to it (it may arrive here from another hostname).
+  if (request.nextUrl.pathname === "/api/auth/google/start") {
+    const url = new URL("/login", request.url);
+    url.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(url);
+  }
   if (request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }

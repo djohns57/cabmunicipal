@@ -1,13 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth/session";
-import { googleClient, PURPOSE, redirectUri, type OAuthPurpose } from "@/lib/google/oauth";
+import { googleClient, oauthOrigin, PURPOSE, redirectUri, type OAuthPurpose } from "@/lib/google/oauth";
 
 export const dynamic = "force-dynamic";
 
 // Starts Google OAuth: purpose=send (owner's Gmail, gmail.send only) or
 // purpose=notices (a dedicated inbox for official subscriptions, gmail.readonly).
 export async function GET(req: NextRequest) {
+  // Start on the OAuth hostname, so the state cookie and the session live on the
+  // same host that Google redirects back to.
+  const origin = oauthOrigin(req.nextUrl.origin);
+  if (origin !== req.nextUrl.origin) {
+    return NextResponse.redirect(new URL(`${req.nextUrl.pathname}${req.nextUrl.search}`, origin));
+  }
   await requireUser();
   const c = googleClient();
   if (!c) return NextResponse.redirect(new URL("/settings?gmail=not-configured", req.url));

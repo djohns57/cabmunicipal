@@ -1,6 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { seal, unseal } from "@/lib/crypto/seal";
+import { oauthOrigin } from "@/lib/google/origin";
+
+export { oauthOrigin };
 
 export const GMAIL_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.send"];
 export const GMAIL_PROVIDER = "google-gmail";
@@ -21,8 +24,8 @@ export function googleClient() {
   return id && secret ? { id, secret } : null;
 }
 
-export function redirectUri(origin: string) {
-  return `${origin}/api/auth/google/callback`;
+export function redirectUri(requestOrigin: string) {
+  return `${oauthOrigin(requestOrigin)}/api/auth/google/callback`;
 }
 
 export async function exchangeCode(code: string, origin: string, purpose: OAuthPurpose = "send") {

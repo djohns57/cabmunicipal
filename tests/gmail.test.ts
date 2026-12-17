@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seal, unseal } from "@/lib/crypto/seal";
 import { buildMime } from "@/lib/google/mime";
+import { oauthOrigin, PRODUCTION_OAUTH_ORIGIN } from "@/lib/google/origin";
 
 const SECRET = "x".repeat(40);
 
@@ -34,5 +35,16 @@ describe("grant expiry after publishing", () => {
     const before = new Date("2026-12-16T01:55:45Z");
     expect(grantExpiry({ grantedAt: before })?.toISOString()).toBe("2026-12-23T01:55:45.000Z");
     expect(grantExpiry({ grantedAt: new Date("2026-12-16T02:20:00Z") })).toBeNull();
+  });
+});
+
+describe("OAuth redirect origin", () => {
+  it("pins production to the registered hostname whatever host the user is on", () => {
+    expect(oauthOrigin("https://cabmunicipal.vercel.app", { VERCEL_ENV: "production" })).toBe(PRODUCTION_OAUTH_ORIGIN);
+    expect(oauthOrigin(PRODUCTION_OAUTH_ORIGIN, { VERCEL_ENV: "production" })).toBe(PRODUCTION_OAUTH_ORIGIN);
+  });
+  it("uses the request host outside production and honours an explicit override", () => {
+    expect(oauthOrigin("http://localhost:3000", {})).toBe("http://localhost:3000");
+    expect(oauthOrigin("https://x.vercel.app", { VERCEL_ENV: "production", GOOGLE_REDIRECT_ORIGIN: "https://example.org/" })).toBe("https://example.org");
   });
 });
