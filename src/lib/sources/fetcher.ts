@@ -129,7 +129,12 @@ export class PoliteFetcher {
 
     const declared = Number(res.headers.get("content-length") ?? 0);
     if (declared > MAX_BYTES) throw new SourceAccessError("FAILED", `Response too large (${declared} bytes)`, res.status);
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await res.arrayBuffer());
+    } catch (err) {
+      throw new SourceAccessError("FAILED", `Download interrupted: ${(err as Error).message}`, res.status);
+    }
     if (bytes.byteLength > MAX_BYTES) throw new SourceAccessError("FAILED", `Response too large (${bytes.byteLength} bytes)`, res.status);
 
     return {

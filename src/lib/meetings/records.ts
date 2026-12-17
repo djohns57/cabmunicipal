@@ -52,7 +52,7 @@ async function ocrVersion(versionId: string, fetcher: PoliteFetcher): Promise<bo
   if (!job) return false;
   try {
     const v = await db.documentVersion.findUniqueOrThrow({ where: { id: versionId }, include: { document: true } });
-    const res = await fetcher.get(v.document.canonicalUrl);
+    const res = await fetcher.get(v.document.canonicalUrl, "*/*", { timeoutMs: 180_000 });
     if (sha256(res.bytes) !== v.contentHash) {
       await settle(job.id, null, { skipped: "The file changed since this version was stored; the monitor will store the new version." });
       return false;
