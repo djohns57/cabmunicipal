@@ -70,6 +70,10 @@ const HOUSEKEEPING = [
   /\bsubscription (confirmed|confirmation|updated|preferences)\b/i,
   /\bverify (your )?(email|account|address)\b/i,
   /\bwelcome to\b/i,
+  /\b(complete|activate|finish) your (subscription|sign[- ]?up|registration|account)\b/i,
+  /\bverification code\b/i,
+  /\b(your )?subscription (request|is pending|has been)\b/i,
+  /\bmanage your (subscriptions?|preferences)\b/i,
   /\b(account|profile) (created|activated|registration)\b/i,
 ];
 

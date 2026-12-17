@@ -33,6 +33,8 @@ describe("subscription housekeeping", () => {
     expect(h("You are now subscribed to receive notifications from NC-Harrisburg.")).toBe(true);
     expect(h("Confirm your email")).toBe(true);
     expect(h("Welcome to CabCo UPDATE")).toBe(true);
+    expect(h("Your response is necessary to complete your subscription")).toBe(true);
+    expect(h("Your Everbridge Community Verification Code")).toBe(true);
     expect(h("Town Council Agenda - December 22, 2026")).toBe(false);
     expect(h("Boil water advisory lifted for Harrisburg Road")).toBe(false);
     expect(h("Public hearing notice: rezoning request")).toBe(false);
