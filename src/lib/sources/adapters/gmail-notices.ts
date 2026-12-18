@@ -2,10 +2,11 @@
 // (owner's choice 2026-12-17, because the town and county websites block
 // automated access). Uses the Gmail API with read-only permission on that
 // inbox only. Each verified message becomes a document; its body is the text.
-import type { DocumentKind } from "@/generated/prisma/client";
+import type { DocumentKind, MeetingBody } from "@/generated/prisma/client";
+import { meetingDate } from "@/lib/meetings/dates";
 import { SourceAccessError } from "../fetcher";
 import { isSubscriptionHousekeeping, messageBody, verifySender, type SenderRule } from "../email-verify";
-import type { DiscoveredItem, SourceAdapter } from "./types";
+import type { DiscoveredItem, MeetingRef, SourceAdapter } from "./types";
 import { str } from "./types";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
@@ -24,6 +25,29 @@ function kindFor(subject: string, fallback: DocumentKind): DocumentKind {
   if (/agenda/i.test(subject)) return "AGENDA";
   if (/alert|emergency|warning|boil water|closure/i.test(subject)) return "EMERGENCY_ALERT";
   return fallback;
+}
+
+export type MeetingRule = { pattern: string; body: MeetingBody; label: string };
+
+/**
+ * Links a notice to a meeting when its text names one with a date, e.g. the
+ * county's Board Meetings update emails ("December 21, 2026 Meeting of the
+ * Board of County Commissioners"). The date is read only from the text right
+ * around the matched phrase, so a newsletter that mentions a meeting in
+ * passing elsewhere is not linked by accident.
+ */
+export function meetingFromNotice(subject: string, html: string, rules: MeetingRule[], received?: Date): MeetingRef | undefined {
+  const text = `${subject}\n${html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ")}`;
+  for (const r of rules) {
+    const m = new RegExp(r.pattern, "i").exec(text);
+    if (!m) continue;
+    const window = text.slice(Math.max(0, m.index - 80), m.index + m[0].length + 80);
+    const date = meetingDate(window, received);
+    if (!date) continue;
+    const type = /work session/i.test(window) ? "Work Session" : /special/i.test(window) ? "Special Meeting" : /regular/i.test(window) ? "Regular Meeting" : "";
+    return { body: r.body, date, title: [r.label, type].filter(Boolean).join(" ") };
+  }
+  return undefined;
 }
 
 export const gmailNoticesAdapter: SourceAdapter = {
@@ -64,7 +88,9 @@ export const gmailNoticesAdapter: SourceAdapter = {
         continue;
       }
       const received = m.internalDate ? new Date(Number(m.internalDate)) : undefined;
+      const meeting = meetingFromNotice(subject, body.html, (config.meetings as MeetingRule[] | undefined) ?? [], received);
       items.push({
+        ...(meeting ? { meeting } : {}),
         url: `https://mail.google.com/mail/#all/${id}`,
         title: subject,
         kind: kindFor(subject, str(config, "kind", "PUBLIC_NOTICE") as DocumentKind),

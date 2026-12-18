@@ -187,7 +187,10 @@ export const SOURCES: RegistrySource[] = [
         { domain: "everbridge.net", requireText: "Cabarrus" },
         { domain: "ccsend.com", requireText: "Cabarrus" },
         { domain: "mcsv.net", requireText: "Cabarrus" },
+        { domain: "opencities.com", requireText: "Cabarrus" },
       ],
+      // The county Board Meetings page's "Get updates for this search" emails (owner subscribed 2026-12-18).
+      meetings: [{ pattern: "Meeting of the Board of (County )?Commissioners|Board of Commissioners (Regular Meeting|Work Session|Special Meeting)", body: "COUNTY_COMMISSION", label: "Board of Commissioners" }],
     },
     accessNotes: "Owner chose 2026-12-17: subscribe the dedicated inbox to county email updates (CabCo UPDATE newsletter, CabCoALERT, notices) because cabarruscounty.us blocks this app's servers. Accepted only with DMARC/DKIM pass for cabarruscounty.us, or for the county's mailing service with the county named in the text.",
     accessVerifiedAt: "2026-12-17",
