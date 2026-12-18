@@ -39,7 +39,7 @@ function agendaGap(body: string, docs: DocState[]): string {
     case "PLANNING_BOARD":
       return "Agendas and minutes come from the county's public archive when the clerk files them.";
     case "TOWN_COUNCIL":
-      return "Harrisburg's Agenda Center blocks automated access. Agendas arrive only if the town emails them through Notify Me.";
+      return "Harrisburg agendas come from the town's CivicClerk portal once the clerk publishes them (usually a few days before the meeting). The portal has not published minutes, so outcomes are not available yet.";
     case "SCHOOL_BOARD":
       return "Board of Education agendas and minutes are not published in any source the monitor can reach, so no items or outcomes are available.";
     default:

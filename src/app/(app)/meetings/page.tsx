@@ -22,7 +22,7 @@ export default async function MeetingsPage() {
       },
     }),
     db.source.findMany({
-      where: { category: { in: ["MEETING_VIDEO", "AGENDAS_MINUTES", "PLANNING_ZONING"] }, adapterKey: { in: ["cablecast", "youtube-api", "laserfiche-folder"] }, active: true },
+      where: { category: { in: ["MEETING_VIDEO", "AGENDAS_MINUTES", "PLANNING_ZONING"] }, adapterKey: { in: ["cablecast", "youtube-api", "laserfiche-folder", "civicclerk"] }, active: true },
       orderBy: { name: "asc" },
       select: { slug: true, name: true, monitoringStatus: true, lastSuccessAt: true },
     }),

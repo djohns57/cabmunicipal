@@ -67,7 +67,7 @@ In progress (Phase 6)
 - Agenda items and outcomes (2026-12-17): the county's public Laserfiche archive (docs.cabarruscounty.us, not behind Akamai, no robots.txt) publishes an official RSS feed per folder. New `laserfiche-folder` adapter follows the newest year folders. Sources: Board of Commissioners minutes (2026 through the 2 Nov work session), Planning and Zoning minutes, Planning and Zoning agendas. Commissioners' agendas are not in the archive after 2022, and the county site is blocked, so commissioner items come from adopted minutes (usually a month or two after the meeting).
 - Files are Word (.docx, read directly) or PDF. Scanned PDFs (no text layer) are read by OCR with the AI model when the source allows it (`adapterConfig.ocr`); the version's `extractorVersion` says `ocr-1 <model>`. Job keys `ocr:<versionId>`.
 - Agenda extraction (`agenda:<versionId>`, prompt `agenda-1`) runs hourly in the transcribe cron for agendas/minutes linked to a meeting. Every title, excerpt, outcome quote and vote wording must be found verbatim in the text; an outcome without a found quote is stored as UNKNOWN, and an agenda never sets an outcome.
-- Not available: Board of Education agendas/minutes (no reachable source), Harrisburg agendas (Cloudflare; only via Notify Me email), YouTube captions (downloadable only by the channel owner), Cablecast chapters/captions (none published). The meeting page states the specific reason for each gap.
+- Not available: Board of Education agendas/minutes (no reachable source), Harrisburg minutes (the town's CivicClerk portal publishes agendas only so far), YouTube captions (downloadable only by the channel owner), Cablecast chapters/captions (none published). The meeting page states the specific reason for each gap.
 
 Started (Phase 7)
 - Daily briefing lists meeting recordings posted in the period (meetings held in the last 14 days only, so tonight's backfill doesn't flood it) and warns when monitoring has not completed a run in 3 hours.
@@ -82,7 +82,8 @@ Email subscriptions as a source (owner's choice 2026-12-17: dedicated inbox)
 - Two sources, checked every 15 minutes; notices are analyzed like any document. They stay FAILING until the owner connects the inbox and subscribes (steps in Settings).
 
 Blocked
-- Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond.
+- Harrisburg website (4 sources): Cloudflare returns 403 to every automated request, robots.txt included. Only the RSS feeds respond. Harrisburg IT (2026-12-18) confirmed no allowlist is possible (CivicPlus controls Cloudflare) and pointed to the RSS feeds and the CivicClerk portal.
+- Harrisburg added 2026-12-18: RSS feeds for the Town Meetings calendar (CID 27), Planning & Zoning and Board of Adjustment Agenda Center (ModID 65, CID 6 and 5), Alert Center (ModID 63); and the CivicClerk portal's public API (`civicclerk` adapter, `harrisburgnc.api.civicclerk.com/v1`), which stores each published Agenda (and Minutes, once published) as a meeting-linked PDF so agenda items are extracted hourly. Agenda packets are skipped. Its robots.txt allows all but named AI-training bots; content signals say ai-train=no, use=reference, and the app only reads and cites.
 - Cabarrus County (4 sources): Akamai returns 403 to Vercel Functions, though the same request from a Vercel Sandbox gets 200. Owner chose (2026-12-16): request access from county/town IT (drafts given to owner) and use email subscriptions meanwhile (Phase 5).
 - Owner to remove the now-unused `BLOB_READ_WRITE_TOKEN` variable in Vercel (flagged as a readable secret).
 

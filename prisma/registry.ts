@@ -54,6 +54,14 @@ export const SOURCES: RegistrySource[] = [
     accessVerifiedAt: "2026-12-18",
   },
   {
+    slug: "harrisburg-civicclerk", name: "Harrisburg agendas & minutes (CivicClerk portal)", org: "town-of-harrisburg",
+    url: "https://harrisburgnc.portal.civicclerk.com/",
+    category: "AGENDAS_MINUTES", method: "API", intervalMinutes: 180, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"],
+    adapterKey: "civicclerk", adapterConfig: { apiBase: "https://harrisburgnc.api.civicclerk.com/v1", maxAgeDays: 120, aheadDays: 45, maxNewPerRun: 6 },
+    accessNotes: "The town's Agendas & Minutes page embeds this CivicClerk portal (per Harrisburg IT, 2026-12-18). Its public read-only API answers 200; robots.txt allows all agents except named AI-training crawlers (content signals: ai-train=no, use=reference). Only Agenda and Minutes files are stored; agenda packets are skipped. As of 2026-12-18 the portal publishes agendas but no minutes.",
+    accessVerifiedAt: "2026-12-18",
+  },
+  {
     slug: "harrisburg-planning-agendas", name: "Harrisburg Planning & Zoning Advisory Board agendas (RSS)", org: "town-of-harrisburg",
     url: "https://www.harrisburgnc.gov/RSSFeed.aspx?ModID=65&CID=6",
     category: "PLANNING_ZONING", method: "RSS", intervalMinutes: 120, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"],
