@@ -98,6 +98,14 @@ export const SOURCES: RegistrySource[] = [
     accessVerifiedAt: VERIFIED,
   },
   {
+    slug: "cabarrus-open-data-catalog", name: "Cabarrus County Open Data: new datasets (RSS)", org: "cabarrus-county",
+    url: "https://data.cabarruscounty.us/api/feed/rss/2.0",
+    category: "OTHER", method: "RSS", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"],
+    adapterKey: "rss", adapterConfig: { kind: "OTHER", maxAgeDays: 30 },
+    accessNotes: "Official ArcGIS Hub catalog feed of the county's open data portal (HTTP 200; robots.txt allows /api/ with Crawl-delay 60, and this source makes one request a day). It lists GIS datasets (zoning, parcels, floodplain, permits snapshots) by the date each was first published, not agendas, minutes or news. Only datasets first published in the last 30 days are stored.",
+    accessVerifiedAt: "2026-12-18",
+  },
+  {
     slug: "cabarrus-cablecast-meetings", name: "Cabarrus government channel videos (Cablecast)", org: "cabarrus-county",
     url: "https://frontdoor.cabarrus.cablecast.tv/internetchannel/watch-now",
     category: "MEETING_VIDEO", method: "API", intervalMinutes: 180, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"],

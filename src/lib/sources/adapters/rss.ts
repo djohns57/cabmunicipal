@@ -97,13 +97,16 @@ export const rssAdapter: SourceAdapter = {
     const feedUrl = str(config, "feedUrl", sourceUrl);
     const res = await fetcher.get(feedUrl, "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8");
     const pattern = typeof config.meetingPattern === "string" ? new RegExp(config.meetingPattern, "i") : undefined;
-    return {
-      items: parseFeedItems(res.text(), feedUrl, {
-        kind: str(config, "kind", "NEWS_ARTICLE") as DocumentKind,
-        meetingBody: typeof config.meetingBody === "string" ? (config.meetingBody as MeetingBody) : undefined,
-        meetingPattern: pattern,
-      }),
-      httpStatus: res.status,
-    };
+    let items = parseFeedItems(res.text(), feedUrl, {
+      kind: str(config, "kind", "NEWS_ARTICLE") as DocumentKind,
+      meetingBody: typeof config.meetingBody === "string" ? (config.meetingBody as MeetingBody) : undefined,
+      meetingPattern: pattern,
+    });
+    // Optional: only items published in the last maxAgeDays (for long catalog feeds).
+    if (typeof config.maxAgeDays === "number") {
+      const cutoff = Date.now() - config.maxAgeDays * 86_400_000;
+      items = items.filter((i) => !i.publishedAt || i.publishedAt.getTime() >= cutoff);
+    }
+    return { items, httpStatus: res.status };
   },
 };
