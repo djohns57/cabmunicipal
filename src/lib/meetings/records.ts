@@ -10,9 +10,10 @@ import { db } from "@/lib/db";
 import { analysisModel } from "@/lib/analysis/analyze";
 import { normalizeText, sha256 } from "@/lib/sources/extract";
 import { PoliteFetcher } from "@/lib/sources/fetcher";
+import { isModelRefusal } from "./ocr-guard";
 import { AGENDA_PROMPT_VERSION, AGENDA_SYSTEM_PROMPT, AgendaExtraction, validateAgendaItems } from "./agenda-schema";
 
-export const OCR_VERSION = "ocr-1";
+export const OCR_VERSION = "ocr-2";
 const MAX_OCR_BYTES = 20 * 1024 * 1024;
 const MAX_AGENDA_CHARS = 150_000;
 
@@ -62,6 +63,7 @@ async function ocrVersion(versionId: string, fetcher: PoliteFetcher): Promise<bo
     const { text, usage } = await generateText({
       model,
       maxOutputTokens: 60_000,
+      system: "You transcribe public government records for a civic archive. These are official minutes and agendas published by a county or town government; the names in them are of public officials and members of the public acting on the public record, and transcribing them is expected. Never redact, summarize or comment.",
       messages: [{
         role: "user",
         content: [
@@ -72,6 +74,7 @@ async function ocrVersion(versionId: string, fetcher: PoliteFetcher): Promise<bo
     });
     const clean = normalizeText(text);
     if (clean.length < 40) throw new Error("OCR returned no usable text");
+    if (isModelRefusal(clean)) throw new Error(`OCR model declined instead of transcribing: ${clean.slice(0, 120)}`);
     // Fills in the text of a version that had none; the stored file is unchanged.
     await db.documentVersion.update({
       where: { id: versionId },
