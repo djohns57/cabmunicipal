@@ -67,10 +67,14 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
   }
 }
 
+const BACKFILL_DAYS = 14;
+
 export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date): Promise<BriefingInput> {
   const [items, upcoming, sources, meetings, lastMonitor] = await Promise.all([
     db.intelligenceItem.findMany({
-      where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd } },
+      // New analysis of recent publications only: a backfill of months-old records
+      // (e.g. a year of archived minutes) stays in the feed, not the briefing.
+      where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, publishedAt: { gte: new Date(periodStart.getTime() - BACKFILL_DAYS * 86400_000) } },
       orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
       take: 60,
       include: { sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true } } } } },

@@ -88,3 +88,10 @@ describe("agenda item validation", () => {
     expect(agenda.outcome).toBe("PENDING");
   });
 });
+
+describe("text normalisation", () => {
+  it("removes NUL characters that Postgres cannot store", async () => {
+    const { normalizeText } = await import("@/lib/sources/extract");
+    expect(normalizeText("Minutes\u0000 of the meeting")).toBe("Minutes of the meeting");
+  });
+});

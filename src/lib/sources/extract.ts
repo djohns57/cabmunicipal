@@ -10,6 +10,8 @@ export function sha256(data: string | Uint8Array): string {
 
 export function normalizeText(text: string): string {
   return text
+    // Postgres text cannot hold NUL; some archive files contain them.
+    .replace(/\u0000/g, "")
     .replace(/ /g, " ")
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
