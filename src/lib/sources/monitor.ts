@@ -115,6 +115,7 @@ async function checkSource(
     const maxNew = typeof config.maxNewPerRun === "number" ? config.maxNewPerRun : DEFAULT_MAX_NEW;
     let fetchedNew = 0;
     const itemErrors: string[] = [];
+    const oversize: string[] = [];
     for (const item of discovery.items) {
       const existing = await db.document.findUnique({
         where: { sourceId_canonicalUrl: { sourceId: source.id, canonicalUrl: item.url } },
@@ -138,8 +139,17 @@ async function checkSource(
         // One unreadable linked file must not stop the rest of the listing, but it
         // is reported on the check, and a run that stored nothing counts as FAILED.
         if (item.inline || !(err instanceof SourceAccessError) || err.outcome !== "FAILED") throw err;
-        itemErrors.push(`${item.title}: ${err.message}`);
+        // A file over the size limit will be over it on every run: noted on the
+        // check, but not a source failure (the rest of the listing is healthy).
+        if (err.message.startsWith("Response too large")) {
+          oversize.push(`${item.title}: ${err.message}`);
+          fetchedNew--; // refused by its declared size, so it does not use up this run's quota
+        }
+        else itemErrors.push(`${item.title}: ${err.message}`);
       }
+    }
+    if (oversize.length) {
+      note = [`${oversize.length} file(s) over the 40 MB download limit, not stored: ${oversize.slice(0, 3).join("; ")}`, note].filter(Boolean).join(" | ");
     }
     if (itemErrors.length) {
       note = [`${itemErrors.length} file(s) not stored: ${itemErrors.slice(0, 3).join("; ")}`, note].filter(Boolean).join(" | ");
