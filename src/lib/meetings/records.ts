@@ -59,7 +59,8 @@ async function ocrVersion(versionId: string, fetcher: PoliteFetcher): Promise<bo
       return false;
     }
     if (res.bytes.byteLength > MAX_OCR_BYTES) throw new Error(`PDF too large for OCR (${res.bytes.byteLength} bytes)`);
-    const model = analysisModel();
+    // A retry (e.g. after the model declined) uses the larger fallback model.
+    const model = job.attempts >= 1 ? (process.env.OCR_FALLBACK_MODEL || "openai/gpt-5") : analysisModel();
     const { text, usage } = await generateText({
       model,
       maxOutputTokens: 60_000,
