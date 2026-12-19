@@ -9,6 +9,7 @@ import { emailConfig } from "@/lib/email/provider";
 import { gmailCredential, grantExpiry } from "@/lib/google/oauth";
 import { BODY_LABEL } from "@/lib/meetings/labels";
 import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
+import { itemDates } from "@/lib/time/item-dates";
 import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry, type BriefingInput } from "./compose";
 
 export function appUrl(): string {
@@ -77,7 +78,7 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
       where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, publishedAt: { gte: new Date(periodStart.getTime() - BACKFILL_DAYS * 86400_000) } },
       orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
       take: 60,
-      include: { sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true } } } } },
+      include: { sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true, firstSeenAt: true, meeting: { select: { startsAt: true } } } } } } },
     }),
     db.intelligenceItem.findMany({
       where: { isTest: false, eventAt: { gte: now, lte: new Date(now.getTime() + 7 * 86400_000) } },
@@ -107,6 +108,7 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
     whyItMatters: i.whyItMatters,
     sourceTitle: i.sources[0]?.document.title ?? null,
     sourceUrl: i.sources[0]?.document.canonicalUrl ?? null,
+    dates: itemDates({ meetingAt: i.sources[0]?.document.meeting?.startsAt, publishedAt: i.publishedAt, foundAt: i.sources[0]?.document.firstSeenAt }),
     isTest: i.isTest,
   }));
   const notices: string[] = [];

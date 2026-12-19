@@ -11,6 +11,8 @@ export type BriefingEntry = {
   whyItMatters: string;
   sourceTitle: string | null;
   sourceUrl: string | null;
+  /** e.g. "Meeting Dec 21, 2026 · Published Dec 8, 2026" (see itemDates). */
+  dates?: string;
   isTest: boolean;
 };
 export type UpcomingEntry = { when: string; headline: string };
@@ -86,14 +88,14 @@ export function composeBriefing(input: BriefingInput): { subject: string; html: 
     text.push(s.title.toUpperCase());
     for (const e of list) {
       html.push(
-        `<div style="margin:14px 0"><p style="margin:0;font-size:12px;color:#666">${e.priority} · ${esc(e.category.replaceAll("_", " ").toLowerCase())} · ${EVIDENCE[e.evidenceType] ?? e.evidenceType}</p>`,
+        `<div style="margin:14px 0"><p style="margin:0;font-size:12px;color:#666">${e.priority} · ${esc(e.category.replaceAll("_", " ").toLowerCase())} · ${EVIDENCE[e.evidenceType] ?? e.evidenceType}${e.dates ? ` · <b>${esc(e.dates)}</b>` : ""}</p>`,
         `<p style="margin:2px 0;font-weight:bold">${esc(e.headline)}</p><p style="margin:2px 0">${esc(e.whatHappened)}</p>`,
         e.quote ? `<p style="margin:4px 0;font-style:italic;color:#444;border-left:3px solid #2f7d4a;padding-left:8px">“${esc(e.quote)}”</p>` : "",
         `<p style="margin:4px 0;background:#f2eefb;padding:6px 8px"><b>AI analysis:</b> ${esc(e.whyItMatters)}</p>`,
         e.sourceUrl ? `<p style="margin:2px 0;font-size:12px">Source: <a href="${esc(e.sourceUrl)}">${esc(e.sourceTitle ?? e.sourceUrl)}</a></p>` : "",
         `</div>`,
       );
-      text.push(`- [${e.priority}] ${e.headline}`, `  ${e.whatHappened}`, ...(e.quote ? [`  "${e.quote}"`] : []), `  AI analysis: ${e.whyItMatters}`, `  Source: ${e.sourceUrl}`, "");
+      text.push(`- [${e.priority}] ${e.headline}${e.dates ? ` (${e.dates})` : ""}`, `  ${e.whatHappened}`, ...(e.quote ? [`  "${e.quote}"`] : []), `  AI analysis: ${e.whyItMatters}`, `  Source: ${e.sourceUrl}`, "");
     }
   }
   if (input.meetings?.length) {
