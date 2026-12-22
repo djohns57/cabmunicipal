@@ -4,6 +4,7 @@
 // inbox only. Each verified message becomes a document; its body is the text.
 import type { DocumentKind, MeetingBody } from "@/generated/prisma/client";
 import { meetingDate } from "@/lib/meetings/dates";
+import { CAPTION_EXT, mergeCues, parseCaptions } from "@/lib/transcripts/captions";
 import { SourceAccessError } from "../fetcher";
 import { isSubscriptionHousekeeping, messageBody, verifySender, type SenderRule } from "../email-verify";
 import type { DiscoveredItem, MeetingRef, SourceAdapter } from "./types";
@@ -12,7 +13,17 @@ import { str } from "./types";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 
 type Header = { name: string; value: string };
-type Message = { id: string; internalDate?: string; payload?: { headers?: Header[]; mimeType?: string; body?: { data?: string }; parts?: never[] } };
+type Part = { filename?: string; mimeType?: string; body?: { data?: string; attachmentId?: string; size?: number }; parts?: Part[] };
+type Message = { id: string; internalDate?: string; payload?: Part & { headers?: Header[] } };
+
+/** Caption-file attachments (.srt, .vtt, .sbv) anywhere in the message. */
+export function captionAttachments(p: Part | undefined): Part[] {
+  if (!p) return [];
+  const own = p.filename && CAPTION_EXT.test(p.filename) && (p.body?.attachmentId || p.body?.data) ? [p] : [];
+  return [...own, ...(p.parts ?? []).flatMap(captionAttachments)];
+}
+
+const MAX_CAPTION_BYTES = 5 * 1024 * 1024;
 
 async function api<T>(url: string, token: string): Promise<T> {
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(25_000), cache: "no-store" });
@@ -77,7 +88,8 @@ export const gmailNoticesAdapter: SourceAdapter = {
         skipped.push(`${subject}: subscription housekeeping, not a notice`);
         continue;
       }
-      const body = m.payload ? messageBody(m.payload as never) : null;
+      const hasCaptions = Boolean(config.captionMeeting) && captionAttachments(m.payload).length > 0;
+      const body = (m.payload ? messageBody(m.payload as never) : null) ?? (hasCaptions ? { html: "" } : null);
       if (!body) {
         skipped.push(`${subject}: no readable body`);
         continue;
@@ -88,6 +100,27 @@ export const gmailNoticesAdapter: SourceAdapter = {
         continue;
       }
       const received = m.internalDate ? new Date(Number(m.internalDate)) : undefined;
+      // Official caption files sent by the government (e.g. the town's meeting captions).
+      const cm = config.captionMeeting as { body: MeetingBody; label: string } | undefined;
+      for (const part of cm ? captionAttachments(m.payload) : []) {
+        if ((part.body?.size ?? 0) > MAX_CAPTION_BYTES) { skipped.push(`${part.filename}: caption file too large`); continue; }
+        const data = part.body?.data ?? (await api<{ data: string }>(`${API}/${id}/attachments/${part.body!.attachmentId}`, token)).data;
+        const cues = parseCaptions(Buffer.from(data.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+        if (!cues.length) { skipped.push(`${part.filename}: no caption cues found`); continue; }
+        const date = meetingDate(`${part.filename!.replace(/[-_.]+/g, " ")} ${subject}`, received);
+        const text = cues.map((c) => c.text).join("\n");
+        items.push({
+          url: `https://mail.google.com/mail/#all/${id}/${encodeURIComponent(part.filename!)}`,
+          title: `${subject}: ${part.filename}`,
+          kind: "OTHER",
+          publishedAt: received,
+          inline: { mimeType: "text/html", body: `<h1>${part.filename!.replace(/</g, "&lt;")}</h1>\n<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` },
+          ...(date ? { meeting: { body: cm!.body, date, title: cm!.label } } : {}),
+          captions: { segments: mergeCues(cues), filename: part.filename! },
+        });
+        if (!date) skipped.push(`${part.filename}: stored, but no meeting date in its name or subject, so it is not attached to a meeting`);
+      }
+      if (!body.html) continue; // a caption-only email: its file is stored above
       const meeting = meetingFromNotice(subject, body.html, (config.meetings as MeetingRule[] | undefined) ?? [], received);
       items.push({
         ...(meeting ? { meeting } : {}),

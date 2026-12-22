@@ -290,7 +290,18 @@ async function storeItem(
       ...(twin ? { duplicateOfId: twin.documentId } : {}),
     },
   });
-  if (item.meeting) await linkMeeting(source, doc.id, item, isTest);
+  const meetingId = item.meeting ? await linkMeeting(source, doc.id, item, isTest) : null;
+  if (meetingId && item.captions) {
+    // The government's own caption file is the transcript; it is written once and never edited.
+    await db.transcript.upsert({
+      where: { meetingId_recordingUrl_model: { meetingId, recordingUrl: item.url, model: "caption-file" } },
+      update: {},
+      create: {
+        meetingId, recordingUrl: item.url, model: "caption-file", provider: "official caption file", status: "COMPLETE",
+        segments: item.captions.segments, durationSec: Math.round(item.captions.segments.at(-1)?.end ?? 0) || null,
+      },
+    });
+  }
   else if (item.notAMeeting) await db.document.update({ where: { id: doc.id }, data: { meetingId: null } });
   return existing ? "changed" : "new";
 }
@@ -316,7 +327,7 @@ async function storeOriginal(slug: string, hash: string, bytes: Uint8Array, mime
 async function linkMeeting(source: Source, documentId: string, item: DiscoveredItem, isTest: boolean) {
   const ref = item.meeting!;
   const startsAt = parseEasternDate(ref.date);
-  if (!startsAt) return;
+  if (!startsAt) return null;
   const held = startsAt.getTime() <= Date.now() + 12 * 3_600_000;
   const meeting = await db.meeting.upsert({
     where: { organizationId_body_startsAt: { organizationId: source.organizationId, body: ref.body, startsAt } },
@@ -332,4 +343,5 @@ async function linkMeeting(source: Source, documentId: string, item: DiscoveredI
     },
   });
   await db.document.update({ where: { id: documentId }, data: { meetingId: meeting.id } });
+  return meeting.id;
 }

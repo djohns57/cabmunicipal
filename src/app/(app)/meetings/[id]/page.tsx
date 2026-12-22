@@ -121,7 +121,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
                 {isTranscribable(m.videoUrl)
                   ? "Transcription is built but paused: the county's video server (its robots.txt) does not allow automated downloads of media files. It starts on its own once the county allows it."
                   : m.videoUrl
-                    ? "YouTube recordings are linked, not downloaded, and their captions can only be downloaded by the channel owner, so no transcript is made."
+                    ? "YouTube recordings are linked, not downloaded, and YouTube lets only the channel owner download captions. A transcript appears here if the town emails the meeting's caption file to the notices inbox."
                     : "No recording file is published for this meeting."}
               </EmptyState>
             );
@@ -130,8 +130,10 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
           return (
             <div className="space-y-3">
               <p className="text-xs text-ink-400">
-                Machine transcript ({t.model} via {t.provider}), {t.status.toLowerCase()}
-                {t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Not reviewed by a person and may contain errors. Speakers are not identified. Check the recording before relying on any statement or vote.
+                {t.model === "caption-file"
+                  ? `Caption file sent by the government by email${t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Captions may be automatic and are not an official record; speakers are not identified. Check the recording before relying on any statement or vote.`
+                  : <>Machine transcript ({t.model} via {t.provider}), {t.status.toLowerCase()}
+                {t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Not reviewed by a person and may contain errors. Speakers are not identified. Check the recording before relying on any statement or vote.</>}
                 {t.error ? ` Last error: ${t.error}` : ""}
               </p>
               {segs.length === 0 ? (

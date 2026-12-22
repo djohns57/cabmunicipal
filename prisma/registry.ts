@@ -169,7 +169,11 @@ export const SOURCES: RegistrySource[] = [
     url: "https://mail.google.com/",
     category: "PUBLIC_NOTICES", method: "EMAIL_SUBSCRIPTION", intervalMinutes: 15, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"],
     adapterKey: "gmail-notices",
-    adapterConfig: { kind: "PUBLIC_NOTICE", senders: [{ domain: "harrisburgnc.gov" }, { domain: "civicplus.com", requireText: "Harrisburg" }] },
+    adapterConfig: {
+      kind: "PUBLIC_NOTICE", senders: [{ domain: "harrisburgnc.gov" }, { domain: "civicplus.com", requireText: "Harrisburg" }],
+      // Caption files (.srt/.vtt/.sbv) the town emails for its meetings become the meeting's transcript (requested 2026-12-22).
+      captionMeeting: { body: "TOWN_COUNCIL", label: "Town Council Meeting" },
+    },
     accessNotes: "Owner chose 2026-12-17: subscribe a dedicated inbox to the town's Notify Me lists (agendas, news, alerts) because the website blocks automated access. Read-only Gmail access to that inbox only. A message is accepted only if Gmail's Authentication-Results show DMARC/DKIM pass for harrisburgnc.gov, or for CivicPlus (the town's Notify Me service) with the town named in the text.",
     accessVerifiedAt: "2026-12-17",
   },

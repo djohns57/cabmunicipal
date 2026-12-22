@@ -12,6 +12,8 @@ export type DiscoveredItem = {
   meeting?: MeetingRef;
   /** True when the adapter decided this item is not a meeting record: clears an earlier link. */
   notAMeeting?: boolean;
+  /** An official caption file for the linked meeting: stored as its transcript. */
+  captions?: { segments: { start: number; end: number; text: string; speaker: null }[]; filename: string };
 };
 
 export type MeetingRef = {
