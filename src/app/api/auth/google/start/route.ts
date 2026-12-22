@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { db } from "@/lib/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { googleClient, oauthOrigin, PURPOSE, redirectUri, type OAuthPurpose } from "@/lib/google/oauth";
@@ -19,6 +20,11 @@ export async function GET(req: NextRequest) {
   if (!c) return NextResponse.redirect(new URL("/settings?gmail=not-configured", req.url));
   const purpose: OAuthPurpose = req.nextUrl.searchParams.get("purpose") === "notices" ? "notices" : "send";
   const state = `${purpose}.${randomBytes(24).toString("base64url")}`;
+  // Reconnecting the notices inbox: pre-select the account it was connected with,
+  // so Google doesn't default to the owner's main account.
+  const hint = purpose === "notices"
+    ? (await db.oAuthCredential.findUnique({ where: { provider: "google-notices" }, select: { accountEmail: true } }))?.accountEmail
+    : null;
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: c.id,
@@ -30,6 +36,7 @@ export async function GET(req: NextRequest) {
     prompt: purpose === "notices" ? "consent select_account" : "consent",
     include_granted_scopes: "false",
     state,
+    ...(hint ? { login_hint: hint } : {}),
   }).toString();
   const res = NextResponse.redirect(url);
   res.cookies.set("cmi_oauth_state", state, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/auth/google", maxAge: 600 });
