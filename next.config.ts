@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     "/api/cron/transcribe": ["./node_modules/ffmpeg-static/ffmpeg"],
   },
   serverExternalPackages: ["ffmpeg-static"],
+  // Transcript imports (.srt/.vtt/.txt, up to 4 MB) are posted to a server action.
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
   turbopack: {
     rules: {
       "*.css": {

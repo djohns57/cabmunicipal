@@ -5,6 +5,9 @@ import { EmptyState, PageHeader, Panel } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatEastern } from "@/lib/time/eastern";
+import { BODY_LABEL } from "@/lib/meetings/labels";
+import { formatTimestamp } from "@/lib/transcripts/segments";
+import { snippet } from "@/lib/search/snippet";
 
 export const metadata = { title: "Search" };
 
@@ -12,7 +15,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   await requireUser();
   const q = (await searchParams).q?.trim().slice(0, 200) ?? "";
   const term = { contains: q, mode: "insensitive" as const };
-  const [items, docs] = q
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const [items, docs, segs, agenda] = q
     ? await Promise.all([
         db.intelligenceItem.findMany({
           where: { isTest: false, OR: [{ headline: term }, { whatHappened: term }, { whyItMatters: term }] },
@@ -24,19 +28,31 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           where: { isTest: false, OR: [{ title: term }, { latestVersion: { extractedText: term } }] },
           orderBy: { firstSeenAt: "desc" },
           take: 30,
-          include: { source: { select: { name: true } } },
+          include: { source: { select: { name: true } }, latestVersion: { select: { extractedText: true } } },
+        }),
+        // Transcript passages, with their meeting and timestamp.
+        db.$queryRaw<{ meetingId: string; title: string; startsAt: Date; body: string; text: string; start: number; timed: boolean }[]>`
+          SELECT t."meetingId", m.title, m."startsAt", m.body::text AS body, seg->>'text' AS text, (seg->>'start')::float AS start, t.model <> 'imported-text' AS timed
+          FROM "Transcript" t JOIN "Meeting" m ON m.id = t."meetingId", jsonb_array_elements(t.segments) seg
+          WHERE t.status = 'COMPLETE' AND NOT m."isTest" AND seg->>'text' ILIKE ${like}
+          ORDER BY m."startsAt" DESC, (seg->>'start')::float ASC LIMIT 40`,
+        db.agendaItem.findMany({
+          where: { OR: [{ title: term }, { sourceExcerpt: term }, { outcomeEvidence: term }], meeting: { isTest: false } },
+          orderBy: { meeting: { startsAt: "desc" } },
+          take: 30,
+          include: { meeting: { select: { id: true, body: true, startsAt: true } } },
         }),
       ])
-    : [[], []];
+    : [[], [], [], []];
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Archive" title="Search" description="Searches analyzed items and the full text of every collected official document." />
+      <PageHeader eyebrow="Archive" title="Search" description="Searches analyzed items, agenda items, meeting transcripts and the full text of every collected official document." />
       <form className="flex gap-2" action="/search">
         <input name="q" defaultValue={q} placeholder="e.g. rezoning, Roberta Road, budget" className="w-full max-w-xl rounded-lg border border-rule bg-white px-3 py-2 text-sm" />
         <button className="rounded-lg bg-ink-950 px-4 py-2 text-sm font-medium text-white">Search</button>
       </form>
-      {!q ? null : items.length === 0 && docs.length === 0 ? (
+      {!q ? null : items.length === 0 && docs.length === 0 && segs.length === 0 && agenda.length === 0 ? (
         <EmptyState title={`Nothing found for “${q}”`} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
@@ -44,16 +60,45 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-400">Intelligence items ({items.length})</h2>
             {items.map((i) => <IntelItem key={i.id} item={i} />)}
           </div>
+          <div className="space-y-6">
+          {agenda.length ? (
+            <Panel title={`Agenda items (${agenda.length})`}>
+              <ul className="space-y-2 text-sm">
+                {agenda.map((a) => (
+                  <li key={a.id}>
+                    <Link className="font-medium hover:underline" href={`/meetings/${a.meeting.id}`}>{a.title}</Link>
+                    <span className="block text-xs text-ink-400">{BODY_LABEL[a.meeting.body]} · {formatEastern(a.meeting.startsAt, { timeStyle: undefined, dateStyle: "medium" })}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+          {segs.length ? (
+            <Panel title={`Transcript passages (${segs.length})`}>
+              <ul className="space-y-2 text-sm">
+                {segs.map((g, i) => (
+                  <li key={i}>
+                    <Link className="hover:underline" href={`/meetings/${g.meetingId}${g.timed ? `#t${Math.floor(g.start)}` : ""}`}>“{snippet(g.text, q)}”</Link>
+                    <span className="block text-xs text-ink-400">
+                      {BODY_LABEL[g.body as keyof typeof BODY_LABEL] ?? g.body} · {formatEastern(g.startsAt, { timeStyle: undefined, dateStyle: "medium" })}{g.timed ? ` · at ${formatTimestamp(g.start)}` : ""} · not an official record
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
           <Panel title={`Source documents (${docs.length})`}>
             <ul className="space-y-2 text-sm">
               {docs.map((d) => (
                 <li key={d.id}>
                   <Link className="font-medium hover:underline" href={`/documents/${d.id}`}>{d.title}</Link>
                   <span className="block text-xs text-ink-400">{d.source.name} · {label(d.kind)} · {formatEastern(d.firstSeenAt)}</span>
+                  {d.latestVersion?.extractedText ? <span className="block text-xs text-ink-700">“{snippet(d.latestVersion.extractedText, q)}”</span> : null}
                 </li>
               ))}
             </ul>
           </Panel>
+          </div>
         </div>
       )}
     </div>

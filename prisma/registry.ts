@@ -170,7 +170,7 @@ export const SOURCES: RegistrySource[] = [
     category: "PUBLIC_NOTICES", method: "EMAIL_SUBSCRIPTION", intervalMinutes: 15, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"],
     adapterKey: "gmail-notices",
     adapterConfig: {
-      kind: "PUBLIC_NOTICE", senders: [{ domain: "harrisburgnc.gov" }, { domain: "civicplus.com", requireText: "Harrisburg" }],
+      kind: "PUBLIC_NOTICE", senders: [{ domain: "harrisburgnc.gov" }, { domain: "harrisburgnc.org" }, { domain: "civicplus.com", requireText: "Harrisburg" }],
       // Caption files (.srt/.vtt/.sbv) the town emails for its meetings become the meeting's transcript (requested 2026-12-22).
       captionMeeting: { body: "TOWN_COUNCIL", label: "Town Council Meeting" },
     },

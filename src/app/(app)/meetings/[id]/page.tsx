@@ -7,6 +7,11 @@ import { formatEastern } from "@/lib/time/eastern";
 import { BODY_LABEL } from "@/lib/meetings/labels";
 import { formatTimestamp, type Segment } from "@/lib/transcripts/segments";
 import { isTranscribable } from "@/lib/transcripts/eligible";
+import { importFilename, transcriptionCost } from "@/lib/transcripts/import";
+import { transcriptionModel } from "@/lib/transcripts/run";
+import { SubmitButton } from "@/components/submit-button";
+import { importTranscript } from "./actions";
+import { UploadRecording } from "./upload-recording";
 
 const OUTCOME_LABEL: Record<string, string> = {
   PENDING: "on the agenda",
@@ -114,40 +119,65 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
       </Panel>
       <Panel title="Transcript">
         {(() => {
-          const t = m.transcripts[0];
+          const t = m.transcripts.find((x) => x.status === "COMPLETE") ?? m.transcripts[0];
+          const addForms = (
+            <div className="mt-4 space-y-4 border-t border-rule pt-4">
+              <UploadRecording meetingId={m.id} />
+              <p className="text-xs text-ink-400">
+                Paid transcription by {transcriptionModel()}, about ${(0.36).toFixed(2)} per hour of audio. Only upload recordings you are allowed to use.
+              </p>
+              <form action={importTranscript} className="space-y-1 text-sm">
+                <input type="hidden" name="meetingId" value={m.id} />
+                <label className="font-medium">Or import a transcript you made elsewhere, free (e.g. Buzz or TurboScribe): .srt, .vtt, .sbv or .txt</label>
+                <div className="flex items-center gap-2">
+                  <input type="file" name="file" accept=".srt,.vtt,.sbv,.txt" required className="text-sm" />
+                  <SubmitButton pendingText="Importing…" className="rounded-lg border border-rule px-3 py-1 text-sm">Import</SubmitButton>
+                </div>
+              </form>
+            </div>
+          );
           if (!t) {
             return (
-              <EmptyState title="No transcript">
-                {isTranscribable(m.videoUrl)
-                  ? "Transcription is built but paused: the county's video server (its robots.txt) does not allow automated downloads of media files. It starts on its own once the county allows it."
-                  : m.videoUrl
-                    ? "YouTube recordings are linked, not downloaded, and YouTube lets only the channel owner download captions. A transcript appears here if the town emails the meeting's caption file to the notices inbox."
-                    : "No recording file is published for this meeting."}
-              </EmptyState>
+              <>
+                <EmptyState title="No transcript">
+                  {isTranscribable(m.videoUrl)
+                    ? "Transcription is built but paused: the county's video server (its robots.txt) does not allow automated downloads of media files. It starts on its own once the county allows it."
+                    : m.videoUrl
+                      ? "YouTube recordings are linked, not downloaded, and YouTube lets only the channel owner download captions. A transcript appears here if the town emails the meeting's caption file to the notices inbox, or if you add one below."
+                      : "No recording file is published for this meeting."}
+                </EmptyState>
+                {addForms}
+              </>
             );
           }
           const segs = (t.segments as Segment[] | null) ?? [];
+          const timed = t.model !== "imported-text";
+          const done = t.billedSeconds ? ` · ${formatTimestamp(t.billedSeconds)} transcribed, about $${transcriptionCost(t.billedSeconds).toFixed(2)}` : "";
+          const caveat = "Speakers are not identified. Check the recording before relying on any statement or vote.";
+          const labelText =
+            t.origin === "caption-file" ? `Caption file sent by the government by email${t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Captions may be automatic and are not an official record. ${caveat}`
+            : t.origin === "import" ? `Transcript file you imported (${importFilename(t.recordingUrl) ?? "file"}), made outside this app and not checked by it. Not an official record. ${caveat}`
+            : `Machine transcript (${t.model} via ${t.provider}) of ${t.origin === "upload" ? "a recording you uploaded" : "the official recording"}, ${t.status.toLowerCase()}${t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}${done}. Not reviewed by a person and may contain errors. Not an official record. ${caveat}`;
           return (
             <div className="space-y-3">
               <p className="text-xs text-ink-400">
-                {t.model === "caption-file"
-                  ? `Caption file sent by the government by email${t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Captions may be automatic and are not an official record; speakers are not identified. Check the recording before relying on any statement or vote.`
-                  : <>Machine transcript ({t.model} via {t.provider}), {t.status.toLowerCase()}
-                {t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Not reviewed by a person and may contain errors. Speakers are not identified. Check the recording before relying on any statement or vote.</>}
+                {labelText}
                 {t.error ? ` Last error: ${t.error}` : ""}
               </p>
               {segs.length === 0 ? (
-                <p className="text-sm text-ink-700">No text yet.</p>
+                <p className="text-sm text-ink-700">{t.status === "PENDING" ? "Queued: transcription runs every 20 minutes in the background." : "No text yet."}</p>
               ) : (
                 <ol className="max-h-[32rem] space-y-1 overflow-y-auto text-sm">
                   {segs.map((s, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span className="shrink-0 font-mono text-xs text-ink-400">{formatTimestamp(s.start)}</span>
+                    <li key={i} id={timed ? `t${Math.floor(s.start)}` : undefined} className="flex gap-3">
+                      {timed ? <span className="shrink-0 font-mono text-xs text-ink-400">{formatTimestamp(s.start)}</span> : null}
                       <span>{s.text}</span>
                     </li>
                   ))}
                 </ol>
               )}
+              {m.transcripts.length > 1 ? <p className="text-xs text-ink-400">{m.transcripts.length - 1} other transcript record(s) for this meeting.</p> : null}
+              {addForms}
             </div>
           );
         })()}

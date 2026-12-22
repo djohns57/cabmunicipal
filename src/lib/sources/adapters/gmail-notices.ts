@@ -5,6 +5,7 @@
 import type { DocumentKind, MeetingBody } from "@/generated/prisma/client";
 import { meetingDate } from "@/lib/meetings/dates";
 import { CAPTION_EXT, mergeCues, parseCaptions } from "@/lib/transcripts/captions";
+import { shareLinks } from "@/lib/transcripts/share-links";
 import { SourceAccessError } from "../fetcher";
 import { isSubscriptionHousekeeping, messageBody, verifySender, type SenderRule } from "../email-verify";
 import type { DiscoveredItem, MeetingRef, SourceAdapter } from "./types";
@@ -36,6 +37,11 @@ function kindFor(subject: string, fallback: DocumentKind): DocumentKind {
   if (/agenda/i.test(subject)) return "AGENDA";
   if (/alert|emergency|warning|boil water|closure/i.test(subject)) return "EMERGENCY_ALERT";
   return fallback;
+}
+
+function linksNote(html: string): string {
+  const links = shareLinks(html.replace(/&amp;/g, "&"));
+  return links.length ? `\n<p>Shared file links in this message: ${links.map((l) => l.replace(/</g, "&lt;")).join(" ")}</p>` : "";
 }
 
 export type MeetingRule = { pattern: string; body: MeetingBody; label: string };
@@ -128,7 +134,8 @@ export const gmailNoticesAdapter: SourceAdapter = {
         title: subject,
         kind: kindFor(subject, str(config, "kind", "PUBLIC_NOTICE") as DocumentKind),
         publishedAt: received,
-        inline: { mimeType: "text/html", body: `<h1>${subject.replace(/</g, "&lt;")}</h1>\n${body.html}` },
+        // Shared-file links are repeated as plain text so they survive text extraction.
+        inline: { mimeType: "text/html", body: `<h1>${subject.replace(/</g, "&lt;")}</h1>\n${body.html}${linksNote(body.html)}` },
       });
     }
     return {

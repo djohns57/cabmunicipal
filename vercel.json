@@ -19,7 +19,7 @@
     },
     {
       "path": "/api/cron/transcribe",
-      "schedule": "45 * * * *"
+      "schedule": "5,25,45 * * * *"
     }
   ]
 }

@@ -297,7 +297,7 @@ async function storeItem(
       where: { meetingId_recordingUrl_model: { meetingId, recordingUrl: item.url, model: "caption-file" } },
       update: {},
       create: {
-        meetingId, recordingUrl: item.url, model: "caption-file", provider: "official caption file", status: "COMPLETE",
+        meetingId, recordingUrl: item.url, model: "caption-file", provider: "official caption file", origin: "caption-file", status: "COMPLETE",
         segments: item.captions.segments, durationSec: Math.round(item.captions.segments.at(-1)?.end ?? 0) || null,
       },
     });

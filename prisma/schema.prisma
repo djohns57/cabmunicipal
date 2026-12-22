@@ -488,9 +488,22 @@ model Transcript {
   segments    Json?
   blobUrl     String?
   error       String?
+  // Where the recording or text came from: official (a government video file
+  // the monitor found), upload (a recording the owner uploaded), import (a
+  // transcript file the owner made elsewhere) or caption-file (emailed by the government).
+  origin      String           @default("official")
+  // Audio seconds sent to the paid transcription model (for cost tracking).
+  billedSeconds Int            @default(0)
   createdAt   DateTime         @default(now())
 
   @@unique([meetingId, recordingUrl, model])
+}
+
+/** Small owner-edited settings, e.g. the transcription spelling list. */
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
 // ───────────────────────────── Analysis ─────────────────────────────

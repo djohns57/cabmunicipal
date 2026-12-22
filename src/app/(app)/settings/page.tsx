@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/submit-button";
 import { gmailCredential, googleClient, grantExpiry, noticesCredential, redirectUri } from "@/lib/google/oauth";
 import { formatEastern } from "@/lib/time/eastern";
-import { sendTestBriefing } from "./actions";
+import { saveGlossary, sendTestBriefing } from "./actions";
+import { GLOSSARY_KEY } from "@/lib/transcripts/run";
 
 export const metadata = { title: "Settings" };
 
@@ -44,6 +45,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const [client, gmail, inbox] = [googleClient(), await gmailCredential(), await noticesCredential()];
+  const glossary = (await db.appSetting.findUnique({ where: { key: GLOSSARY_KEY } }))?.value ?? "";
   const emailSources = await db.source.findMany({
     where: { retrievalMethod: "EMAIL_SUBSCRIPTION" },
     orderBy: { name: "asc" },
@@ -147,6 +149,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </a>
           ) : null}
         </div>
+      </Panel>
+      <Panel title="Transcription spelling list">
+        <form action={saveGlossary} className="space-y-2 text-sm">
+          <p className="text-xs text-ink-700">
+            Names the transcriber should spell correctly: council members, commissioners, staff, streets, developments, one per line or separated by commas.
+            It only guides spelling; it is never added to a transcript. Use names exactly as the town or county prints them.
+          </p>
+          <textarea name="glossary" defaultValue={glossary} rows={5} maxLength={2000} className="w-full rounded-lg border border-rule bg-white px-3 py-2 text-sm" />
+          <SubmitButton pendingText="Saving…" className="rounded border border-ink-950 px-3 py-1.5 text-ink-950">Save spelling list</SubmitButton>
+        </form>
       </Panel>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Account">

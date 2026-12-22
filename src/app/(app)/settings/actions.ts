@@ -32,3 +32,14 @@ export async function sendTestBriefing() {
   await audit({ actor: session.email, userId: session.sub, action: `email.test_briefing.${outcome}`, details: { key } });
   redirect(`/settings?test=${outcome}`);
 }
+
+/** Saves the spelling list the transcriber is given (names, streets, projects). */
+export async function saveGlossary(formData: FormData) {
+  const session = await requireUser();
+  const value = String(formData.get("glossary") ?? "").slice(0, 2000);
+  const { db } = await import("@/lib/db");
+  const { GLOSSARY_KEY } = await import("@/lib/transcripts/run");
+  await db.appSetting.upsert({ where: { key: GLOSSARY_KEY }, update: { value }, create: { key: GLOSSARY_KEY, value } });
+  await audit({ actor: session.email, userId: session.sub, action: "transcribe.glossary_saved", details: { chars: value.length } });
+  redirect("/settings?glossary=saved");
+}
