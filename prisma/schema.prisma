@@ -443,6 +443,7 @@ model Meeting {
   documents   Document[]
   agendaItems AgendaItem[]
   transcripts Transcript[]
+  motions     TranscriptMotion[]
   issueLinks  IssueDocument[]
 
   @@unique([organizationId, body, startsAt])
@@ -470,6 +471,7 @@ model AgendaItem {
   updatedAt      DateTime      @updatedAt
 
   issueLinks IssueDocument[]
+  motions    TranscriptMotion[]
 
   @@unique([meetingId, itemNumber, title])
 }
@@ -495,6 +497,7 @@ model Transcript {
   // Audio seconds sent to the paid transcription model (for cost tracking).
   billedSeconds Int            @default(0)
   createdAt   DateTime         @default(now())
+  motions     TranscriptMotion[]
 
   @@unique([meetingId, recordingUrl, model])
 }
@@ -794,4 +797,34 @@ model OAuthCredential {
   lastError             String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
+}
+
+/**
+ * A motion and its vote as heard in a meeting transcript, read by AI. Every
+ * text field is a verbatim quote that was found in the transcript near startSec.
+ * Movers and seconders are not recorded: transcripts do not identify speakers.
+ * Not an official record; compared with the minutes where minutes exist.
+ */
+model TranscriptMotion {
+  id            String      @id @default(cuid())
+  transcriptId  String
+  transcript    Transcript  @relation(fields: [transcriptId], references: [id])
+  meetingId     String
+  meeting       Meeting     @relation(fields: [meetingId], references: [id])
+  agendaItemId  String?
+  agendaItem    AgendaItem? @relation(fields: [agendaItemId], references: [id])
+  // Order in the meeting (0-based); two motions can share one transcript passage.
+  seq           Int
+  startSec      Int
+  motionText    String
+  // CARRIED, FAILED or NOT_HEARD (no result found in the transcript).
+  result        String
+  resultText    String?
+  voteText      String?
+  aiModel       String
+  promptVersion String
+  createdAt     DateTime    @default(now())
+
+  @@unique([transcriptId, promptVersion, seq])
+  @@index([meetingId])
 }

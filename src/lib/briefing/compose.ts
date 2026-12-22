@@ -18,6 +18,8 @@ export type BriefingEntry = {
 export type UpcomingEntry = { when: string; headline: string };
 /** A meeting record newly found in an official video source (date and body only, no content claims). */
 export type MeetingEntry = { date: string; body: string; title: string; url: string | null };
+/** A motion heard in a meeting recording (machine-read from the transcript, not official). */
+export type VoteEntry = { date: string; body: string; at: string; result: string; motion: string; url: string };
 export type BriefingInput = {
   date: string; // YYYY-MM-DD Eastern
   appUrl: string;
@@ -27,6 +29,7 @@ export type BriefingInput = {
   /** System notices shown first, e.g. an expiring email permission. */
   notices?: string[];
   meetings?: MeetingEntry[];
+  votes?: VoteEntry[];
 };
 
 const SECTIONS = [
@@ -55,6 +58,9 @@ export function validateBriefing(input: BriefingInput): string[] {
   if (new Set(input.items.map((e) => e.id)).size !== input.items.length) errors.push("Duplicate items");
   if (input.sources.length === 0) errors.push("Source health missing");
   if (input.items.length > 60) errors.push("Too many items (over 60)");
+  for (const v of input.votes ?? []) {
+    if (!v.motion.trim() || !v.url) errors.push(`Vote without quote or link: ${v.date} ${v.body}`);
+  }
   for (const m of input.meetings ?? []) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date)) errors.push(`Bad meeting date: ${m.title}`);
   }
@@ -105,6 +111,15 @@ export function composeBriefing(input: BriefingInput): { subject: string; html: 
       `</ul>`,
     );
     text.push("MEETING RECORDINGS POSTED", ...input.meetings.map((m) => `- ${m.date} ${m.body}: ${m.title}${m.url ? ` (${m.url})` : ""}`), "");
+  }
+  if (input.votes?.length) {
+    const label = (r: string) => (r === "CARRIED" ? "carried" : r === "FAILED" ? "failed" : "result not heard");
+    html.push(
+      `<h2 style="font-size:17px;border-bottom:1px solid #ddd">Votes heard in meeting recordings</h2><p style="font-size:12px;color:#666">Machine-read from the transcript; quotes checked against it. Not official until the minutes are adopted.</p><ul>`,
+      ...input.votes.map((v) => `<li>${esc(v.date)} · ${esc(v.body)} · <a href="${esc(v.url)}">${esc(v.at)}</a> · ${label(v.result)}: “${esc(v.motion)}”</li>`),
+      `</ul>`,
+    );
+    text.push("VOTES HEARD IN MEETING RECORDINGS (machine-read, not official)", ...input.votes.map((v) => `- ${v.date} ${v.body} ${v.at} ${label(v.result)}: "${v.motion}" (${v.url})`), "");
   }
   if (input.upcoming.length) {
     html.push(`<h2 style="font-size:17px;border-bottom:1px solid #ddd">Coming up</h2><ul>`, ...input.upcoming.map((u) => `<li>${esc(u.when)}: ${esc(u.headline)}</li>`), `</ul>`);

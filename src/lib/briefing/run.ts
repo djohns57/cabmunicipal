@@ -10,6 +10,7 @@ import { gmailCredential, grantExpiry } from "@/lib/google/oauth";
 import { BODY_LABEL } from "@/lib/meetings/labels";
 import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
 import { itemDates } from "@/lib/time/item-dates";
+import { formatTimestamp } from "@/lib/transcripts/segments";
 import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry, type BriefingInput } from "./compose";
 
 export function appUrl(): string {
@@ -71,7 +72,7 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
 const BACKFILL_DAYS = 14;
 
 export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date): Promise<BriefingInput> {
-  const [items, upcoming, sources, meetings, lastMonitor] = await Promise.all([
+  const [items, upcoming, sources, meetings, lastMonitor, votes] = await Promise.all([
     db.intelligenceItem.findMany({
       // New analysis of recent publications only: a backfill of months-old records
       // (e.g. a year of archived minutes) stays in the feed, not the briefing.
@@ -95,6 +96,13 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
       select: { id: true, body: true, title: true, startsAt: true },
     }),
     db.processingJob.findFirst({ where: { type: "monitor", status: "SUCCEEDED" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
+    // Motions read from transcripts in this period, for recently held meetings only.
+    db.transcriptMotion.findMany({
+      where: { createdAt: { gt: periodStart, lte: periodEnd }, meeting: { isTest: false, startsAt: { gte: new Date(now.getTime() - BACKFILL_DAYS * 86400_000), lte: now } } },
+      orderBy: [{ meeting: { startsAt: "asc" } }, { startSec: "asc" }],
+      take: 30,
+      select: { startSec: true, result: true, motionText: true, meeting: { select: { id: true, body: true, startsAt: true } } },
+    }),
   ]);
 
   const entries: BriefingEntry[] = items.map((i) => ({
@@ -121,6 +129,14 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
     appUrl: appUrl(),
     items: entries,
     notices,
+    votes: votes.map((v) => ({
+      date: easternDate(v.meeting.startsAt),
+      body: BODY_LABEL[v.meeting.body],
+      at: formatTimestamp(v.startSec),
+      result: v.result,
+      motion: v.motionText.length > 300 ? `${v.motionText.slice(0, 300)}…` : v.motionText,
+      url: `${appUrl()}/meetings/${v.meeting.id}#t${v.startSec}`,
+    })),
     meetings: meetings.map((m) => ({ date: easternDate(m.startsAt), body: BODY_LABEL[m.body], title: m.title, url: `${appUrl()}/meetings/${m.id}` })),
     upcoming: upcoming.map((u) => ({ when: formatEastern(u.eventAt!), headline: u.headline })),
     sources: sources.map((s) => ({ name: s.name, status: s.monitoringStatus, lastSuccessAt: s.lastSuccessAt, note: s.monitoringStatus === "MONITORED" ? null : (s.checks[0]?.errorMessage ?? null) })),

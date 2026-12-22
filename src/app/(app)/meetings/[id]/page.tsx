@@ -9,6 +9,7 @@ import { formatTimestamp, type Segment } from "@/lib/transcripts/segments";
 import { isTranscribable } from "@/lib/transcripts/eligible";
 import { importFilename, transcriptionCost } from "@/lib/transcripts/import";
 import { transcriptionModel } from "@/lib/transcripts/run";
+import { compareWithMinutes } from "@/lib/transcripts/motions-schema";
 import { SubmitButton } from "@/components/submit-button";
 import { importTranscript } from "./actions";
 import { UploadRecording } from "./upload-recording";
@@ -65,6 +66,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
       },
       agendaItems: { orderBy: { itemNumber: "asc" } },
       transcripts: { orderBy: { createdAt: "desc" } },
+      motions: { orderBy: { startSec: "asc" }, include: { agendaItem: { select: { title: true, itemNumber: true, outcome: true } } } },
     },
   });
   if (!m) notFound();
@@ -117,6 +119,37 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
           </div>
         )}
       </Panel>
+      {m.motions.length ? (
+        <Panel title="Motions and votes heard in the recording">
+          <div className="space-y-3">
+            <p className="text-xs text-ink-400">
+              Read by AI ({m.motions[0].aiModel}, {m.motions[0].promptVersion}) from the transcript below. Every quote was checked word for word against the transcript; a result
+              that could not be found shows as not heard. Movers, seconders and individual votes are not shown because the transcript does not identify speakers. Not an official
+              record: the adopted minutes are.
+            </p>
+            <ul className="space-y-3 text-sm">
+              {m.motions.map((mo) => {
+                const cmp = compareWithMinutes(mo.result, mo.agendaItem?.outcome);
+                const yt = m.videoUrl && /youtube\.com\/watch/.test(m.videoUrl) ? `${m.videoUrl}&t=${mo.startSec}s` : null;
+                return (
+                  <li key={mo.id} className="space-y-1">
+                    <p className="text-xs text-ink-400">
+                      <a className="font-mono underline" href={`#t${mo.startSec}`}>{formatTimestamp(mo.startSec)}</a>
+                      {yt ? <> · <a className="underline" href={yt} target="_blank" rel="noreferrer">watch</a></> : null}
+                      {" · "}
+                      <span className={mo.result === "CARRIED" ? "text-fact" : mo.result === "FAILED" ? "text-critical" : ""}>{mo.result === "CARRIED" ? "carried" : mo.result === "FAILED" ? "failed" : "result not heard"}</span>
+                      {mo.agendaItem ? ` · agenda: ${mo.agendaItem.itemNumber ? `${mo.agendaItem.itemNumber}. ` : ""}${mo.agendaItem.title}` : ""}
+                      {cmp === "matches" ? " · matches the minutes" : cmp === "differs" ? " · DIFFERS from the minutes, check the record" : cmp === "no-minutes" && mo.agendaItem ? " · no minutes to compare yet" : ""}
+                    </p>
+                    <p className="text-ink-700">“{mo.motionText}”</p>
+                    {mo.voteText || mo.resultText ? <p className="text-xs text-ink-400">Heard: “{[mo.voteText, mo.resultText].filter(Boolean).join(" … ")}”</p> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </Panel>
+      ) : null}
       <Panel title="Transcript">
         {(() => {
           const t = m.transcripts.find((x) => x.status === "COMPLETE") ?? m.transcripts[0];
