@@ -43,3 +43,14 @@ export async function saveGlossary(formData: FormData) {
   await audit({ actor: session.email, userId: session.sub, action: "transcribe.glossary_saved", details: { chars: value.length } });
   redirect("/settings?glossary=saved");
 }
+
+/** Briefing: show all Concord items, or only those touching Harrisburg or the county. */
+export async function saveConcordScope(formData: FormData) {
+  const session = await requireUser();
+  const value = formData.get("scope") === "relevant" ? "relevant" : "all";
+  const { db } = await import("@/lib/db");
+  const { CONCORD_SCOPE_KEY } = await import("@/lib/briefing/run-helpers");
+  await db.appSetting.upsert({ where: { key: CONCORD_SCOPE_KEY }, update: { value }, create: { key: CONCORD_SCOPE_KEY, value } });
+  await audit({ actor: session.email, userId: session.sub, action: "briefing.concord_scope_saved", details: { value } });
+  redirect("/settings?concord=saved");
+}

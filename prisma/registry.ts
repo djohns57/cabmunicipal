@@ -9,11 +9,13 @@ export const AREAS: { slug: string; name: string; type: AreaType; parent?: strin
   { slug: "charlotte-region", name: "Charlotte Region", type: "REGION", parent: "north-carolina" },
   { slug: "cabarrus-county", name: "Cabarrus County", type: "COUNTY", parent: "charlotte-region" },
   { slug: "harrisburg", name: "Harrisburg", type: "TOWN", parent: "cabarrus-county" },
+  { slug: "concord", name: "Concord", type: "TOWN", parent: "cabarrus-county" },
 ];
 
 export const ORGANIZATIONS: { slug: string; name: string; type: OrganizationType; website: string; area: string }[] = [
   { slug: "town-of-harrisburg", name: "Town of Harrisburg", type: "MUNICIPALITY", website: "https://www.harrisburgnc.gov/", area: "harrisburg" },
   { slug: "cabarrus-county", name: "Cabarrus County", type: "COUNTY", website: "https://www.cabarruscounty.us/", area: "cabarrus-county" },
+  { slug: "city-of-concord", name: "City of Concord", type: "MUNICIPALITY", website: "https://concordnc.gov/", area: "concord" },
 ];
 
 const VERIFIED = "2026-12-15";
@@ -215,5 +217,30 @@ export const SOURCES: RegistrySource[] = [
     adapterKey: "html-page", adapterConfig: { kind: "EMERGENCY_ALERT" },
     accessNotes: "HTTP 200. This is the county's information page about CabCoALERT, not the alert stream: actual alerts go to subscribers via cabcoalert.org. Receiving real alerts needs a subscription (Phase 5).",
     accessVerifiedAt: VERIFIED,
+  },
+  // City of Concord (added 2026-12-22 at Derek's request).
+  {
+    slug: "concord-council-agendas", name: "Concord City Council agendas & minutes", org: "city-of-concord",
+    url: "https://concordnc.gov/Government/Documents-Resources/Council-Agenda",
+    category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["concord"],
+    adapterKey: "concord-council", adapterConfig: { maxAgeDays: 120, maxNewPerRun: 6 },
+    accessNotes: "Verified 2026-12-22 from a Vercel Sandbox: concordnc.gov (DNN, Cloudflare) answers 200; robots.txt allows all agents with content signals search=yes, ai-train=no, use=reference (we read and cite, never train). The Council Agenda page is one table of meetings with agenda and minutes PDFs (packets skipped).",
+    accessVerifiedAt: "2026-12-22",
+  },
+  {
+    slug: "concord-planning-zoning", name: "Concord Planning & Zoning Commission meetings", org: "city-of-concord",
+    url: "https://apps.concordnc.gov/legacy/PlanningWeb/CaseManager/Meetings/PZ/Meetings-PZ.html",
+    category: "PLANNING_ZONING", method: "HTML_LIST", intervalMinutes: 720, reliability: "OFFICIAL_PRIMARY", areas: ["concord"],
+    adapterKey: "concord-pz", adapterConfig: { maxAgeDays: 90, maxMeetings: 4, maxNewPerRun: 4 },
+    accessNotes: "Verified 2026-12-22: apps.concordnc.gov has the same robots.txt (Allow: /). Each meeting page lists its agenda PDF and the cases heard; minutes were not posted on the pages checked.",
+    accessVerifiedAt: "2026-12-22",
+  },
+  {
+    slug: "concord-youtube", name: "City of Concord YouTube channel", org: "city-of-concord",
+    url: "https://www.youtube.com/channel/UCFQKREXWugU-5Ev5aUj6a7g",
+    category: "MEETING_VIDEO", method: "API", intervalMinutes: 180, reliability: "OFFICIAL_PRIMARY", areas: ["concord"],
+    adapterKey: "youtube-api", adapterConfig: { channelId: "UCFQKREXWugU-5Ev5aUj6a7g", meetingBody: "CITY_COUNCIL", meetingPattern: "council" },
+    accessNotes: "Official channel youtube.com/@ConcordNC1 (named on the city's Council meeting calendar entries as where meetings are live-streamed). Read with the YouTube Data API v3; videos are linked, never downloaded.",
+    accessVerifiedAt: "2026-12-22",
   },
 ];

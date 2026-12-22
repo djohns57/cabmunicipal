@@ -13,6 +13,8 @@ export type BriefingEntry = {
   sourceUrl: string | null;
   /** e.g. "Meeting Dec 21, 2026 · Published Dec 8, 2026" (see itemDates). */
   dates?: string;
+  /** Concord items get their own section after Harrisburg and county items. */
+  jurisdiction?: "concord";
   isTest: boolean;
 };
 export type UpcomingEntry = { when: string; headline: string };
@@ -32,10 +34,12 @@ export type BriefingInput = {
   votes?: VoteEntry[];
 };
 
+const local = (e: BriefingEntry) => e.jurisdiction !== "concord";
 const SECTIONS = [
-  { key: "priority", title: "Priority developments", match: (e: BriefingEntry) => e.priority === "CRITICAL" || e.priority === "HIGH" },
-  { key: "routine", title: "Other developments", match: (e: BriefingEntry) => e.priority === "ROUTINE" },
-  { key: "minor", title: "Minor items", match: (e: BriefingEntry) => e.priority === "LOW" },
+  { key: "priority", title: "Priority developments", match: (e: BriefingEntry) => local(e) && (e.priority === "CRITICAL" || e.priority === "HIGH") },
+  { key: "routine", title: "Other developments", match: (e: BriefingEntry) => local(e) && e.priority === "ROUTINE" },
+  { key: "minor", title: "Minor items", match: (e: BriefingEntry) => local(e) && e.priority === "LOW" },
+  { key: "concord", title: "City of Concord", match: (e: BriefingEntry) => !local(e) },
 ];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -69,7 +73,7 @@ export function validateBriefing(input: BriefingInput): string[] {
 
 export function composeBriefing(input: BriefingInput): { subject: string; html: string; text: string } {
   const pretty = new Date(`${input.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const top = input.items.filter((e) => e.priority === "CRITICAL" || e.priority === "HIGH").length;
+  const top = input.items.filter((e) => local(e) && (e.priority === "CRITICAL" || e.priority === "HIGH")).length;
   const subject = `Harrisburg & Cabarrus briefing, ${pretty}${top ? ` (${top} priority)` : input.items.length ? "" : " (no new developments)"}`;
   const monitored = input.sources.filter((s) => s.status === "MONITORED").length;
 

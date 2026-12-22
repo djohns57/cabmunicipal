@@ -6,8 +6,9 @@ import { gmailNoticesAdapter } from "./gmail-notices";
 import { laserficheAdapter } from "./laserfiche";
 import { civicClerkAdapter } from "./civicclerk";
 import { youtubeAdapter } from "./youtube";
+import { concordCouncilAdapter, concordPlanningAdapter } from "./concord";
 import type { SourceAdapter } from "./types";
 
 export const ADAPTERS: Record<string, SourceAdapter> = Object.fromEntries(
-  [rssAdapter, linkListAdapter, htmlPageAdapter, cablecastAdapter, youtubeAdapter, gmailNoticesAdapter, laserficheAdapter, civicClerkAdapter].map((a) => [a.key, a]),
+  [rssAdapter, linkListAdapter, htmlPageAdapter, cablecastAdapter, youtubeAdapter, gmailNoticesAdapter, laserficheAdapter, civicClerkAdapter, concordCouncilAdapter, concordPlanningAdapter].map((a) => [a.key, a]),
 );

@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { SubmitButton } from "@/components/submit-button";
 import { gmailCredential, googleClient, grantExpiry, noticesCredential, redirectUri } from "@/lib/google/oauth";
 import { formatEastern } from "@/lib/time/eastern";
-import { saveGlossary, sendTestBriefing } from "./actions";
+import { saveConcordScope, saveGlossary, sendTestBriefing } from "./actions";
+import { CONCORD_SCOPE_KEY } from "@/lib/briefing/run-helpers";
 import { GLOSSARY_KEY } from "@/lib/transcripts/run";
 import { ytCaptionsConfigured, ytCaptionsDailyLimit } from "@/lib/transcripts/yt-captions";
 
@@ -47,6 +48,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const [client, gmail, inbox] = [googleClient(), await gmailCredential(), await noticesCredential()];
   const glossary = (await db.appSetting.findUnique({ where: { key: GLOSSARY_KEY } }))?.value ?? "";
+  const concordScope = (await db.appSetting.findUnique({ where: { key: CONCORD_SCOPE_KEY } }))?.value === "relevant" ? "relevant" : "all";
   const ytDay = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
   const [ytUsed, ytLast, ytCount] = await Promise.all([
     db.processingJob.count({ where: { type: "ytcap", startedAt: { gte: ytDay } } }),
@@ -156,6 +158,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </a>
           ) : null}
         </div>
+      </Panel>
+      <Panel title="City of Concord in the briefing">
+        <form action={saveConcordScope} className="space-y-2 text-sm">
+          <p className="text-xs text-ink-700">Concord items appear in their own section after Harrisburg and county items, capped at 15 a day. All of them stay in the Intelligence Feed either way.</p>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="all" defaultChecked={concordScope === "all"} /> All Concord developments</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="relevant" defaultChecked={concordScope === "relevant"} /> Only Concord items that mention or affect Harrisburg or Cabarrus County</label>
+          <SubmitButton pendingText="Saving…" className="rounded border border-ink-950 px-3 py-1.5 text-ink-950">Save</SubmitButton>
+        </form>
       </Panel>
       <Panel title="YouTube captions (youtube-transcript.ai)">
         <div className="space-y-2 text-sm">

@@ -35,7 +35,7 @@ export function candidateScore(itemText: string, issueText: string): number {
 }
 
 export function referencePrefix(areaSlug: string | undefined): string {
-  return areaSlug === "harrisburg" ? "HBG" : areaSlug === "cabarrus-county" ? "CAB" : "REG";
+  return areaSlug === "harrisburg" ? "HBG" : areaSlug === "concord" ? "CON" : areaSlug === "cabarrus-county" ? "CAB" : "REG";
 }
 
 export function formatReference(prefix: string, year: number, n: number): string {

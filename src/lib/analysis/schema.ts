@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const PROMPT_VERSION = "p3-1";
+export const PROMPT_VERSION = "p3-2";
 
-export const AREA_SLUGS = ["harrisburg", "cabarrus-county", "charlotte-region", "north-carolina"] as const;
+export const AREA_SLUGS = ["harrisburg", "concord", "cabarrus-county", "charlotte-region", "north-carolina"] as const;
 
 const isoDate = z
   .string()
@@ -13,7 +13,7 @@ const isoDate = z
 export const AnalysisItem = z.object({
   headline: z.string().max(160).describe("Plain factual headline. No speculation."),
   category: z.enum([
-    "TOWN_COUNCIL", "COUNTY_COMMISSION", "ZONING_LAND_USE", "PUBLIC_HEARINGS", "DEVELOPMENT", "TRANSPORTATION",
+    "TOWN_COUNCIL", "CITY_COUNCIL", "COUNTY_COMMISSION", "ZONING_LAND_USE", "PUBLIC_HEARINGS", "DEVELOPMENT", "TRANSPORTATION",
     "UTILITIES_INFRASTRUCTURE", "BUDGET_FINANCE", "PUBLIC_SAFETY", "ADMINISTRATION", "SCHOOLS", "ECONOMIC_DEVELOPMENT", "REGIONAL_STATE",
   ]),
   secondaryCategories: z.array(z.string()).max(3),
@@ -40,7 +40,7 @@ export const AnalysisItem = z.object({
 });
 
 export const AnalysisResult = z.object({
-  relevant: z.boolean().describe("False if nothing here matters to residents of Harrisburg or Cabarrus County government."),
+  relevant: z.boolean().describe("False if nothing here matters to residents of Harrisburg, Concord or Cabarrus County government."),
   relevanceRationale: z.string(),
   items: z.array(AnalysisItem).max(8),
 });
@@ -48,7 +48,8 @@ export const AnalysisResult = z.object({
 export type AnalysisItem = z.infer<typeof AnalysisItem>;
 export type AnalysisResult = z.infer<typeof AnalysisResult>;
 
-export const SYSTEM_PROMPT = `You analyze official local-government documents for a private municipal intelligence service covering the Town of Harrisburg, NC and Cabarrus County, NC.
+export const SYSTEM_PROMPT = `You analyze official local-government documents for a private municipal intelligence service covering the Town of Harrisburg, NC, the City of Concord, NC (Harrisburg's larger neighbor and the county seat) and Cabarrus County, NC.
+Use category CITY_COUNCIL for Concord City Council business and TOWN_COUNCIL only for Harrisburg Town Council business. Tag Concord items with the area "concord"; add "harrisburg" only when the document itself names Harrisburg or a place in it.
 
 Rules:
 - Use only the document provided. Never invent facts, quotations, votes, decisions, dates, amounts or speaker identities.

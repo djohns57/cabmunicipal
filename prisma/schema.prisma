@@ -118,6 +118,7 @@ enum ExtractionStatus {
 
 enum MeetingBody {
   TOWN_COUNCIL
+  CITY_COUNCIL
   COUNTY_COMMISSION
   PLANNING_BOARD
   BOARD_OF_ADJUSTMENT
@@ -154,6 +155,7 @@ enum TranscriptStatus {
 
 enum IntelCategory {
   TOWN_COUNCIL
+  CITY_COUNCIL
   COUNTY_COMMISSION
   ZONING_LAND_USE
   PUBLIC_HEARINGS

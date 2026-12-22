@@ -11,6 +11,8 @@ import { BODY_LABEL } from "@/lib/meetings/labels";
 import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
 import { itemDates } from "@/lib/time/item-dates";
 import { formatTimestamp } from "@/lib/transcripts/segments";
+import { CONCORD_ORG, CONCORD_SCOPE_KEY, touchesHarrisburgOrCounty } from "./run-helpers";
+export { CONCORD_SCOPE_KEY } from "./run-helpers";
 import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry, type BriefingInput } from "./compose";
 
 export function appUrl(): string {
@@ -72,15 +74,19 @@ export async function runBriefing(opts: { now?: Date; force?: boolean } = {}) {
 const BACKFILL_DAYS = 14;
 
 export async function buildBriefingInput(date: string, now: Date, periodStart: Date, periodEnd: Date): Promise<BriefingInput> {
-  const [items, upcoming, sources, meetings, lastMonitor, votes] = await Promise.all([
-    db.intelligenceItem.findMany({
-      // New analysis of recent publications only: a backfill of months-old records
-      // (e.g. a year of archived minutes) stays in the feed, not the briefing.
-      where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, publishedAt: { gte: new Date(periodStart.getTime() - BACKFILL_DAYS * 86400_000) } },
-      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
-      take: 60,
-      include: { sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true, firstSeenAt: true, meeting: { select: { startsAt: true } } } } } } },
-    }),
+  // New analysis of recent publications only: a backfill of months-old records
+  // (e.g. a year of archived minutes) stays in the feed, not the briefing.
+  const recent = { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, publishedAt: { gte: new Date(periodStart.getTime() - BACKFILL_DAYS * 86400_000) } };
+  const fromConcord = { sources: { some: { isPrimary: true, document: { source: { organization: { slug: CONCORD_ORG } } } } } };
+  const include = {
+    areas: { select: { area: { select: { slug: true } } } },
+    sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true, firstSeenAt: true, meeting: { select: { startsAt: true } } } } } },
+  } as const;
+  const concordScope = (await db.appSetting.findUnique({ where: { key: CONCORD_SCOPE_KEY } }))?.value === "relevant" ? "relevant" : "all";
+  const [localItems, concordItems, upcoming, sources, meetings, lastMonitor, votes] = await Promise.all([
+    db.intelligenceItem.findMany({ where: { ...recent, NOT: fromConcord }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], take: 45, include }),
+    // Concord has its own section and cap, so its larger volume never crowds out Harrisburg.
+    db.intelligenceItem.findMany({ where: { ...recent, ...fromConcord }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], take: 15, include }),
     db.intelligenceItem.findMany({
       where: { isTest: false, eventAt: { gte: now, lte: new Date(now.getTime() + 7 * 86400_000) } },
       orderBy: { eventAt: "asc" },
@@ -105,7 +111,11 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
     }),
   ]);
 
+  const keptConcord = concordItems.filter((i) => concordScope === "all" || touchesHarrisburgOrCounty(i));
+  const concordIds = new Set(keptConcord.map((i) => i.id));
+  const items = [...localItems, ...keptConcord];
   const entries: BriefingEntry[] = items.map((i) => ({
+    jurisdiction: concordIds.has(i.id) ? ("concord" as const) : undefined,
     id: i.id,
     headline: i.headline,
     priority: i.priority,
