@@ -189,6 +189,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
           const caveat = "Speakers are not identified. Check the recording before relying on any statement or vote.";
           const labelText =
             t.origin === "caption-file" ? `Caption file sent by the government by email${t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}. Captions may be automatic and are not an official record. ${caveat}`
+            : t.origin === "third-party-captions" ? (t.status === "COMPLETE" ? `YouTube captions fetched through ${t.provider}, a third-party service. These are usually YouTube's automatic captions: unofficial, often mis-hear names, and not an official record. ${caveat}` : `No YouTube captions could be fetched through ${t.provider}. Import or upload below instead.`)
             : t.origin === "import" ? `Transcript file you imported (${importFilename(t.recordingUrl) ?? "file"}), made outside this app and not checked by it. Not an official record. ${caveat}`
             : `Machine transcript (${t.model} via ${t.provider}) of ${t.origin === "upload" ? "a recording you uploaded" : "the official recording"}, ${t.status.toLowerCase()}${t.durationSec ? ` · recording ${formatTimestamp(t.durationSec)}` : ""}${done}. Not reviewed by a person and may contain errors. Not an official record. ${caveat}`;
           return (
@@ -198,7 +199,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
                 {t.error ? ` Last error: ${t.error}` : ""}
               </p>
               {segs.length === 0 ? (
-                <p className="text-sm text-ink-700">{t.status === "PENDING" ? "Queued: transcription runs every 20 minutes in the background." : "No text yet."}</p>
+                t.status === "FAILED" && t.origin === "third-party-captions" ? null : <p className="text-sm text-ink-700">{t.status === "PENDING" ? "Queued: transcription runs every 20 minutes in the background." : "No text yet."}</p>
               ) : (
                 <ol className="max-h-[32rem] space-y-1 overflow-y-auto text-sm">
                   {segs.map((s, i) => (

@@ -7,6 +7,7 @@ import { gmailCredential, googleClient, grantExpiry, noticesCredential, redirect
 import { formatEastern } from "@/lib/time/eastern";
 import { saveGlossary, sendTestBriefing } from "./actions";
 import { GLOSSARY_KEY } from "@/lib/transcripts/run";
+import { ytCaptionsConfigured, ytCaptionsDailyLimit } from "@/lib/transcripts/yt-captions";
 
 export const metadata = { title: "Settings" };
 
@@ -46,6 +47,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const [client, gmail, inbox] = [googleClient(), await gmailCredential(), await noticesCredential()];
   const glossary = (await db.appSetting.findUnique({ where: { key: GLOSSARY_KEY } }))?.value ?? "";
+  const ytDay = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+  const [ytUsed, ytLast, ytCount] = await Promise.all([
+    db.processingJob.count({ where: { type: "ytcap", startedAt: { gte: ytDay } } }),
+    db.processingJob.findFirst({ where: { type: "ytcap" }, orderBy: { startedAt: "desc" }, select: { status: true, startedAt: true, lastError: true } }),
+    db.transcript.count({ where: { origin: "third-party-captions", status: "COMPLETE" } }),
+  ]);
   const emailSources = await db.source.findMany({
     where: { retrievalMethod: "EMAIL_SUBSCRIPTION" },
     orderBy: { name: "asc" },
@@ -148,6 +155,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               {inbox ? "Reconnect notices inbox" : "Connect notices inbox"}
             </a>
           ) : null}
+        </div>
+      </Panel>
+      <Panel title="YouTube captions (youtube-transcript.ai)">
+        <div className="space-y-2 text-sm">
+          <p className="flex items-center gap-2">
+            <StatusDot tone={ytCaptionsConfigured() ? (ytLast?.status === "FAILED" ? "bad" : "good") : "idle"} />
+            {ytCaptionsConfigured()
+              ? `Key set. ${ytUsed} of ${ytCaptionsDailyLimit()} requests used today (UTC). ${ytCount} meeting transcript${ytCount === 1 ? "" : "s"} fetched so far.`
+              : "Not set up: add YT_TRANSCRIPT_API_KEY in the Vercel project's environment variables (Production), then redeploy."}
+          </p>
+          {ytLast ? <p className="text-xs text-ink-400">Last request {formatEastern(ytLast.startedAt!)}: {ytLast.status.toLowerCase()}{ytLast.lastError ? ` (${ytLast.lastError})` : ""}</p> : null}
+          <p className="text-xs text-ink-700">
+            For each new town or county meeting video on YouTube without a transcript, the app asks this third-party service for the video&apos;s captions (usually YouTube&apos;s automatic
+            ones), every 20 minutes, newest meetings first, within the daily limit. They are labelled unofficial on the meeting page. The key stays in Vercel and is never shown here.
+          </p>
         </div>
       </Panel>
       <Panel title="Transcription spelling list">
