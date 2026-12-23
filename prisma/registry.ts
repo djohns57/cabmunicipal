@@ -36,6 +36,8 @@ export type RegistrySource = {
   adapterConfig?: Record<string, unknown>;
   accessNotes: string;
   accessVerifiedAt: string;
+  /** false: retired (not checked); the reason is in accessNotes. */
+  active?: boolean;
 };
 
 export const SOURCES: RegistrySource[] = [
@@ -87,10 +89,10 @@ export const SOURCES: RegistrySource[] = [
     accessNotes: "Official Alert Center feed (HTTP 200). Empty when no alert is posted.",
     accessVerifiedAt: "2026-12-18",
   },
-  { slug: "harrisburg-website", name: "Harrisburg main website", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/", category: "OTHER", method: "HTML_PAGE", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "html-page", accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
-  { slug: "harrisburg-agendas-minutes", name: "Harrisburg agendas & minutes", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/129/Agendas-Minutes", category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "link-list", adapterConfig: { linkPattern: "/AgendaCenter/ViewFile/", kind: "AGENDA", kindRules: [{ pattern: "minutes", kind: "MINUTES" }] }, accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
-  { slug: "harrisburg-releases", name: "Harrisburg releases & statements", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/680/Releases-and-Statements", category: "PRESS_RELEASES", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "link-list", adapterConfig: { linkPattern: "/(DocumentCenter/View|CivicAlerts\\.aspx\\?AID=)", kind: "PRESS_RELEASE" }, accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
-  { slug: "harrisburg-council-videos", name: "Harrisburg Town Council meeting videos", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/471/Town-Council-Meeting-Videos", category: "MEETING_VIDEO", method: "VIDEO_INDEX", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "html-page", adapterConfig: { kind: "VIDEO" }, accessNotes: HBG_BLOCKED, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-website", name: "Harrisburg main website", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/", category: "OTHER", method: "HTML_PAGE", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "html-page", accessNotes: HBG_BLOCKED + " Retired 2026-12-23 at Derek's request: blocked, and its content arrives through working sources (News Flash, Alert Center and Town Meetings calendar feeds, official email notices).", active: false, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-agendas-minutes", name: "Harrisburg agendas & minutes", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/129/Agendas-Minutes", category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "link-list", adapterConfig: { linkPattern: "/AgendaCenter/ViewFile/", kind: "AGENDA", kindRules: [{ pattern: "minutes", kind: "MINUTES" }] }, accessNotes: HBG_BLOCKED + " Retired 2026-12-23 at Derek's request: blocked, and its content arrives through working sources (CivicClerk portal and the P&Z and Board of Adjustment agenda feeds).", active: false, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-releases", name: "Harrisburg releases & statements", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/680/Releases-and-Statements", category: "PRESS_RELEASES", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "link-list", adapterConfig: { linkPattern: "/(DocumentCenter/View|CivicAlerts\\.aspx\\?AID=)", kind: "PRESS_RELEASE" }, accessNotes: HBG_BLOCKED + " Retired 2026-12-23 at Derek's request: blocked, and its content arrives through working sources (News Flash feed and official email notices).", active: false, accessVerifiedAt: VERIFIED },
+  { slug: "harrisburg-council-videos", name: "Harrisburg Town Council meeting videos", org: "town-of-harrisburg", url: "https://www.harrisburgnc.gov/471/Town-Council-Meeting-Videos", category: "MEETING_VIDEO", method: "VIDEO_INDEX", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["harrisburg"], adapterKey: "html-page", adapterConfig: { kind: "VIDEO" }, accessNotes: HBG_BLOCKED + " Retired 2026-12-23 at Derek's request: blocked, and its content arrives through working sources (Town of Harrisburg YouTube channel).", active: false, accessVerifiedAt: VERIFIED },
   {
     slug: "cabarrus-commissioner-meetings", name: "Cabarrus Board of Commissioners meetings", org: "cabarrus-county",
     url: "https://www.cabarruscounty.us/Government/Departments/Board-of-Commissioners/Commissioner-Meetings",
@@ -209,13 +211,14 @@ export const SOURCES: RegistrySource[] = [
     accessNotes: "HTTP 200, robots.txt allows. About 110 notice PDFs under /files/assets/public/; each is downloaded once (the publisher versions the URL) and its text extracted. The first backlog is fetched 12 per run.",
     accessVerifiedAt: VERIFIED,
   },
-  { slug: "cabarrus-planning", name: "Cabarrus County Planning", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Government/Departments/Planning", category: "PLANNING_ZONING", method: "HTML_PAGE", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"], adapterKey: "html-page", accessNotes: "HTTP 200, robots.txt allows. Page text watched for changes.", accessVerifiedAt: VERIFIED },
+  { slug: "cabarrus-planning", name: "Cabarrus County Planning", org: "cabarrus-county", url: "https://www.cabarruscounty.us/Government/Departments/Planning", category: "PLANNING_ZONING", method: "HTML_PAGE", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county"], adapterKey: "html-page", accessNotes: "HTTP 200, robots.txt allows. Page text watched for changes. Retired 2026-12-23 at Derek's request: blocked, and its content arrives through working sources (county archive Planning and Zoning agendas and minutes).", active: false, accessVerifiedAt: VERIFIED },
   {
     slug: "cabarrus-cabcoalert", name: "CabCoALERT information page", org: "cabarrus-county",
     url: "https://www.cabarruscounty.us/Government/Departments/Communications-and-Outreach/CabCoALERT",
     category: "EMERGENCY_ALERTS", method: "HTML_PAGE", intervalMinutes: 30, reliability: "OFFICIAL_PRIMARY", areas: ["cabarrus-county", "harrisburg"],
     adapterKey: "html-page", adapterConfig: { kind: "EMERGENCY_ALERT" },
-    accessNotes: "HTTP 200. This is the county's information page about CabCoALERT, not the alert stream: actual alerts go to subscribers via cabcoalert.org. Receiving real alerts needs a subscription (Phase 5).",
+    accessNotes: "HTTP 200. This is the county's information page about CabCoALERT, not the alert stream: actual alerts go to subscribers via cabcoalert.org. Receiving real alerts needs a subscription (Phase 5). Retired 2026-12-23 at Derek's request: blocked, and its content arrives through working sources (CabCoALERT alerts by email to the notices inbox).",
+    active: false,
     accessVerifiedAt: VERIFIED,
   },
   // City of Concord (added 2026-12-22 at Derek's request).

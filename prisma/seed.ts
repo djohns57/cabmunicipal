@@ -51,6 +51,7 @@ for (const s of SOURCES) {
     adapterConfig: (s.adapterConfig as Prisma.InputJsonObject | undefined) ?? Prisma.DbNull,
     accessNotes: s.accessNotes,
     accessVerifiedAt: new Date(`${s.accessVerifiedAt}T00:00:00Z`),
+    active: s.active ?? true,
   };
   const existing = await db.source.findUnique({ where: { slug: s.slug } });
   const row = existing
