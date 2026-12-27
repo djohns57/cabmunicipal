@@ -2,16 +2,20 @@ import { INTEL_INCLUDE, IntelItem } from "@/components/intel-item";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { PlaceTabs } from "@/components/place-tabs";
+import { itemWhere } from "@/lib/places";
+import { currentPlace } from "@/lib/places-server";
 import { easternDate } from "@/lib/time/eastern";
 
 export const metadata = { title: "Calendar" };
 
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ place?: string }> }) {
   await requireUser();
+  const { place, live } = await currentPlace((await searchParams).place);
   const now = new Date();
   const startOfToday = new Date(now.getTime() - 24 * 3600 * 1000);
   const items = await db.intelligenceItem.findMany({
-    where: { isTest: false, OR: [{ eventAt: { gte: startOfToday } }, { nextMilestoneAt: { gte: startOfToday } }] },
+    where: { isTest: false, AND: [{ OR: [{ eventAt: { gte: startOfToday } }, { nextMilestoneAt: { gte: startOfToday } }] }, itemWhere(place)] },
     include: INTEL_INCLUDE,
     take: 100,
   });
@@ -27,6 +31,7 @@ export default async function CalendarPage() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Upcoming" title="Calendar" description="Meetings, hearings and deadlines stated in official documents, by date (Eastern)." />
+      <PlaceTabs path="/calendar" place={place} live={live} />
       {groups.size === 0 ? (
         <EmptyState title="No upcoming dated items yet">Dates appear here only when a source document states them.</EmptyState>
       ) : (

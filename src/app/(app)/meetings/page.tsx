@@ -2,6 +2,9 @@ import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { PlaceTabs } from "@/components/place-tabs";
+import { meetingWhere } from "@/lib/places";
+import { currentPlace } from "@/lib/places-server";
 import { BODY_LABEL } from "@/lib/meetings/labels";
 import { NAV } from "@/lib/nav";
 import { formatEastern } from "@/lib/time/eastern";
@@ -10,15 +13,16 @@ import { transcriptionCost } from "@/lib/transcripts/import";
 
 export const metadata = { title: NAV.find((n) => n.href === "/meetings")!.label };
 
-export default async function MeetingsPage() {
+export default async function MeetingsPage({ searchParams }: { searchParams: Promise<{ place?: string }> }) {
   await requireUser();
+  const { place, live } = await currentPlace((await searchParams).place);
   const now = new Date();
   const monthStart = new Date(now.toISOString().slice(0, 7) + "-01T00:00:00Z");
   const since90 = new Date(now.getTime() - 90 * 86_400_000);
   const [meetings, videoSources, spend, linkDocs] = await Promise.all([
     db.meeting.findMany({
       // A meeting is shown only while an official record is linked to it.
-      where: { isTest: false, documents: { some: {} } },
+      where: { isTest: false, documents: { some: {} }, ...meetingWhere(place) },
       orderBy: { startsAt: "desc" },
       take: 100,
       include: {
@@ -53,8 +57,9 @@ export default async function MeetingsPage() {
       <PageHeader
         eyebrow="Meeting intelligence"
         title="Meetings & Agendas"
-        description="Meetings found in official video channels and the county's document archive, newest first. A meeting is listed only when an official source names it and its date. Dates are Eastern; start times are not published in these feeds."
+        description="Meetings found in official agendas, minutes and video channels, newest first. A meeting is listed only when an official source names it and its date. Dates are Eastern; start times are not published in these feeds."
       />
+      <PlaceTabs path="/meetings" place={place} live={live} />
       <section className="rounded-xl border border-rule bg-white px-5 py-4 text-sm text-ink-700">
         <p className="font-medium text-ink-950">Where meetings come from</p>
         <ul className="mt-2 space-y-1">
