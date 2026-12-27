@@ -7,11 +7,11 @@ import { db } from "@/lib/db";
 import { deliverOnce } from "@/lib/email/deliver";
 import { emailConfig } from "@/lib/email/provider";
 import { gmailCredential, grantExpiry } from "@/lib/google/oauth";
-import { BODY_LABEL } from "@/lib/meetings/labels";
+import { bodyLabel } from "@/lib/meetings/labels";
 import { easternDate, formatEastern, isBriefingHour } from "@/lib/time/eastern";
 import { itemDates } from "@/lib/time/item-dates";
 import { formatTimestamp } from "@/lib/transcripts/segments";
-import { CONCORD_ORG, CONCORD_SCOPE_KEY, touchesHarrisburgOrCounty } from "./run-helpers";
+import { CONCORD_ORG, CONCORD_SCOPE_KEY, OTHER_CITIES, touchesHarrisburgOrCounty } from "./run-helpers";
 export { CONCORD_SCOPE_KEY } from "./run-helpers";
 import { composeBriefing, sectionFor, validateBriefing, type BriefingEntry, type BriefingInput } from "./compose";
 
@@ -77,16 +77,20 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
   // New analysis of recent publications only: a backfill of months-old records
   // (e.g. a year of archived minutes) stays in the feed, not the briefing.
   const recent = { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, publishedAt: { gte: new Date(periodStart.getTime() - BACKFILL_DAYS * 86400_000) } };
-  const fromConcord = { sources: { some: { isPrimary: true, document: { source: { organization: { slug: CONCORD_ORG } } } } } };
+  const fromOrgs = (slugs: string[]) => ({ sources: { some: { isPrimary: true, document: { source: { organization: { slug: { in: slugs } } } } } } });
+  const otherOrgs = OTHER_CITIES.map((c) => c.org);
+  const smallTowns = otherOrgs.filter((o) => o !== CONCORD_ORG);
+  const fromConcord = fromOrgs([CONCORD_ORG]);
   const include = {
     areas: { select: { area: { select: { slug: true } } } },
-    sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true, firstSeenAt: true, meeting: { select: { startsAt: true } } } } } },
+    sources: { where: { isPrimary: true }, include: { document: { select: { title: true, canonicalUrl: true, firstSeenAt: true, meeting: { select: { startsAt: true } }, source: { select: { organization: { select: { slug: true } } } } } } } },
   } as const;
   const concordScope = (await db.appSetting.findUnique({ where: { key: CONCORD_SCOPE_KEY } }))?.value === "relevant" ? "relevant" : "all";
-  const [localItems, concordItems, upcoming, sources, meetings, lastMonitor, votes] = await Promise.all([
-    db.intelligenceItem.findMany({ where: { ...recent, NOT: fromConcord }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], take: 45, include }),
-    // Concord has its own section and cap, so its larger volume never crowds out Harrisburg.
+  const [localItems, concordItems, townItems, upcoming, sources, meetings, lastMonitor, votes] = await Promise.all([
+    db.intelligenceItem.findMany({ where: { ...recent, NOT: fromOrgs(otherOrgs) }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], take: 45, include }),
+    // Other cities have their own sections and caps, so their volume never crowds out Harrisburg.
     db.intelligenceItem.findMany({ where: { ...recent, ...fromConcord }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], take: 15, include }),
+    db.intelligenceItem.findMany({ where: { ...recent, ...fromOrgs(smallTowns) }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], take: 15, include }),
     db.intelligenceItem.findMany({
       where: { isTest: false, eventAt: { gte: now, lte: new Date(now.getTime() + 7 * 86400_000) } },
       orderBy: { eventAt: "asc" },
@@ -99,7 +103,7 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
       where: { isTest: false, createdAt: { gt: periodStart, lte: periodEnd }, startsAt: { gte: new Date(now.getTime() - 14 * 86400_000), lte: now } },
       orderBy: { startsAt: "desc" },
       take: 10,
-      select: { id: true, body: true, title: true, startsAt: true },
+      select: { id: true, body: true, title: true, startsAt: true, organization: { select: { slug: true } } },
     }),
     db.processingJob.findFirst({ where: { type: "monitor", status: "SUCCEEDED" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
     // Motions read from transcripts in this period, for recently held meetings only.
@@ -107,15 +111,19 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
       where: { createdAt: { gt: periodStart, lte: periodEnd }, meeting: { isTest: false, startsAt: { gte: new Date(now.getTime() - BACKFILL_DAYS * 86400_000), lte: now } } },
       orderBy: [{ meeting: { startsAt: "asc" } }, { startSec: "asc" }],
       take: 30,
-      select: { startSec: true, result: true, motionText: true, meeting: { select: { id: true, body: true, startsAt: true } } },
+      select: { startSec: true, result: true, motionText: true, meeting: { select: { id: true, body: true, startsAt: true, organization: { select: { slug: true } } } } },
     }),
   ]);
 
-  const keptConcord = concordItems.filter((i) => concordScope === "all" || touchesHarrisburgOrCounty(i));
-  const concordIds = new Set(keptConcord.map((i) => i.id));
-  const items = [...localItems, ...keptConcord];
+  const cityName = new Map(OTHER_CITIES.map((c) => [c.org, c.name]));
+  const orgOf = (i: (typeof localItems)[number]) => i.sources[0]?.document.source.organization.slug ?? "";
+  const rank = (i: (typeof localItems)[number]) => OTHER_CITIES.findIndex((c) => c.org === orgOf(i));
+  const kept = [...concordItems, ...townItems]
+    .filter((i) => concordScope === "all" || touchesHarrisburgOrCounty(i))
+    .sort((a, b) => rank(a) - rank(b));
+  const items = [...localItems, ...kept];
   const entries: BriefingEntry[] = items.map((i) => ({
-    jurisdiction: concordIds.has(i.id) ? ("concord" as const) : undefined,
+    jurisdiction: cityName.get(orgOf(i)),
     id: i.id,
     headline: i.headline,
     priority: i.priority,
@@ -141,13 +149,13 @@ export async function buildBriefingInput(date: string, now: Date, periodStart: D
     notices,
     votes: votes.map((v) => ({
       date: easternDate(v.meeting.startsAt),
-      body: BODY_LABEL[v.meeting.body],
+      body: bodyLabel(v.meeting.body, v.meeting.organization.slug),
       at: formatTimestamp(v.startSec),
       result: v.result,
       motion: v.motionText.length > 300 ? `${v.motionText.slice(0, 300)}…` : v.motionText,
       url: `${appUrl()}/meetings/${v.meeting.id}#t${v.startSec}`,
     })),
-    meetings: meetings.map((m) => ({ date: easternDate(m.startsAt), body: BODY_LABEL[m.body], title: m.title, url: `${appUrl()}/meetings/${m.id}` })),
+    meetings: meetings.map((m) => ({ date: easternDate(m.startsAt), body: bodyLabel(m.body, m.organization.slug), title: m.title, url: `${appUrl()}/meetings/${m.id}` })),
     upcoming: upcoming.map((u) => ({ when: formatEastern(u.eventAt!), headline: u.headline })),
     sources: sources.map((s) => ({ name: s.name, status: s.monitoringStatus, lastSuccessAt: s.lastSuccessAt, note: s.monitoringStatus === "MONITORED" ? null : (s.checks[0]?.errorMessage ?? null) })),
   };

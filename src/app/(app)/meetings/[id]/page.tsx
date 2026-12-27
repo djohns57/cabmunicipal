@@ -4,7 +4,7 @@ import { EmptyState, PageHeader, Panel } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatEastern } from "@/lib/time/eastern";
-import { BODY_LABEL } from "@/lib/meetings/labels";
+import { bodyLabel } from "@/lib/meetings/labels";
 import { formatTimestamp, type Segment } from "@/lib/transcripts/segments";
 import { isTranscribable } from "@/lib/transcripts/eligible";
 import { importFilename, transcriptionCost } from "@/lib/transcripts/import";
@@ -30,7 +30,7 @@ const OUTCOME_LABEL: Record<string, string> = {
 type DocState = { kind: string; latestVersion: { extractionStatus: string; extractionError: string | null } | null };
 
 /** Why there are no agenda items for this meeting, from what we actually hold. */
-function agendaGap(body: string, docs: DocState[]): string {
+function agendaGap(body: string, docs: DocState[], org: string): string {
   const records = docs.filter((d) => d.kind === "MINUTES" || d.kind === "AGENDA");
   if (records.some((d) => d.latestVersion?.extractionStatus === "UNSUPPORTED" && d.latestVersion.extractionError?.startsWith("No text layer"))) {
     return "The official record is a scanned PDF with no text. It is queued to be read by OCR, then its items are extracted (both run hourly).";
@@ -39,6 +39,14 @@ function agendaGap(body: string, docs: DocState[]): string {
     return "The official record is stored and queued; items and outcomes are extracted hourly.";
   }
   if (records.length) return "The official record could not be read (see the source record for the error).";
+  switch (org) {
+    case "city-of-kannapolis":
+      return "Kannapolis publishes each meeting's agenda packet on its CivicClerk portal, usually the Thursday before the meeting. Council minutes are not posted separately; they appear in a later packet when Council approves them.";
+    case "town-of-mount-pleasant":
+      return "Mount Pleasant agendas and minutes come from the town's Agendas & Minutes pages once the clerk posts them.";
+    case "town-of-midland":
+      return "Midland agendas and minutes come from the town's Agendas, Minutes & Ordinances page once the clerk posts them; minutes usually follow after the next meeting approves them.";
+  }
   switch (body) {
     case "COUNTY_COMMISSION":
       return "Adopted minutes come from the county's public archive, usually a month or two after the meeting once the Board approves them. Agendas are not available: the county website blocks automated access and the archive's agenda folder stops in 2022.";
@@ -61,7 +69,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   const m = await db.meeting.findUnique({
     where: { id },
     include: {
-      organization: { select: { name: true } },
+      organization: { select: { name: true, slug: true } },
       documents: {
         orderBy: { firstSeenAt: "asc" },
         include: { source: { select: { name: true } }, latestVersion: { select: { extractionStatus: true, extractionError: true, extractorVersion: true } } },
@@ -76,7 +84,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     <div className="space-y-8">
       <PageHeader
         eyebrow={m.organization.name}
-        title={`${BODY_LABEL[m.body]} · ${formatEastern(m.startsAt, { timeStyle: undefined, dateStyle: "long" })}`}
+        title={`${bodyLabel(m.body, m.organization.slug)} · ${formatEastern(m.startsAt, { timeStyle: undefined, dateStyle: "long" })}`}
         description={`${m.title}. Status: ${m.status.toLowerCase()}. Start time not published by the source.`}
       />
       <Panel title="Recording">
@@ -100,7 +108,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
       </Panel>
       <Panel title="Agenda items and outcomes">
         {m.agendaItems.length === 0 ? (
-          <EmptyState title="No agenda items yet">{agendaGap(m.body, m.documents)}</EmptyState>
+          <EmptyState title="No agenda items yet">{agendaGap(m.body, m.documents, m.organization.slug)}</EmptyState>
         ) : (
           <div className="space-y-3">
             <p className="text-xs text-ink-400">

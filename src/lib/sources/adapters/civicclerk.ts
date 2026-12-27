@@ -26,15 +26,21 @@ export const CATEGORY_BODY: Record<string, MeetingBody> = {
   "board of adjustment": "BOARD_OF_ADJUSTMENT",
 };
 
-export function bodyFor(category: string | null | undefined): MeetingBody {
-  return CATEGORY_BODY[(category ?? "").trim().toLowerCase()] ?? "OTHER";
+export function bodyFor(category: string | null | undefined, map: Record<string, MeetingBody> = CATEGORY_BODY): MeetingBody {
+  return map[(category ?? "").trim().toLowerCase()] ?? "OTHER";
 }
 
-export function kindFor(fileType: string): DocumentKind | null {
+/**
+ * Agenda and Minutes files. Agenda Packets (large, mostly staff reports) are
+ * skipped unless the source sets includePackets, for portals like Kannapolis's
+ * that publish only the packet.
+ */
+export function kindFor(fileType: string, includePackets = false): DocumentKind | null {
   const t = fileType.toLowerCase();
   if (t.includes("minute")) return "MINUTES";
   if (t === "agenda") return "AGENDA";
-  return null; // Agenda Packet and other attachments: large, mostly staff reports
+  if (includePackets && t === "agenda packet") return "AGENDA";
+  return null;
 }
 
 export function fileUrl(apiBase: string, fileId: number): string {
@@ -50,14 +56,18 @@ export function eventDate(e: Pick<CivicClerkEvent, "startDateTime">): string | n
   return m ? m[1] : null;
 }
 
-export function toItems(events: CivicClerkEvent[], apiBase: string): DiscoveredItem[] {
+export type ToItemsOptions = { categories?: Record<string, MeetingBody>; includePackets?: boolean; labelPrefix?: string };
+
+export function toItems(events: CivicClerkEvent[], apiBase: string, opts: ToItemsOptions = {}): DiscoveredItem[] {
   const items: DiscoveredItem[] = [];
   for (const e of events) {
     const date = eventDate(e);
     if (!date) continue;
-    const label = e.eventName.trim() || e.categoryName || "Meeting";
+    const name = e.eventName.trim() || e.categoryName || "Meeting";
+    const label = opts.labelPrefix && !name.toLowerCase().startsWith(opts.labelPrefix.toLowerCase()) ? `${opts.labelPrefix} ${name}` : name;
+    const map = opts.categories ? Object.fromEntries(Object.entries(opts.categories).map(([k, v]) => [k.toLowerCase(), v])) : undefined;
     for (const f of e.publishedFiles ?? []) {
-      const kind = kindFor(f.type);
+      const kind = kindFor(f.type, opts.includePackets);
       if (!kind) continue;
       const published = f.publishOn ? new Date(f.publishOn) : undefined;
       items.push({
@@ -65,7 +75,7 @@ export function toItems(events: CivicClerkEvent[], apiBase: string): DiscoveredI
         title: `${label} (${date}): ${f.name || f.type}`,
         kind,
         publishedAt: published && !Number.isNaN(published.getTime()) ? published : undefined,
-        meeting: { body: bodyFor(e.categoryName), date, title: label },
+        meeting: { body: bodyFor(e.categoryName, map), date, title: label },
       });
     }
   }
@@ -85,7 +95,11 @@ export const civicClerkAdapter: SourceAdapter = {
     const res = await fetcher.get(url.replace(/ /g, "%20"), "application/json");
     const body = JSON.parse(res.text()) as { value?: CivicClerkEvent[] };
     if (!Array.isArray(body.value)) throw new Error("CivicClerk Events response has no value array");
-    const items = toItems(body.value, apiBase)
+    const items = toItems(body.value, apiBase, {
+      categories: config.categories && typeof config.categories === "object" ? (config.categories as Record<string, MeetingBody>) : undefined,
+      includePackets: config.includePackets === true,
+      labelPrefix: typeof config.labelPrefix === "string" ? config.labelPrefix : undefined,
+    })
       .sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
     const withFiles = body.value.filter((e) => (e.publishedFiles ?? []).length).length;
     return { items, httpStatus: res.status, note: `${body.value.length} events, ${withFiles} with published files` };

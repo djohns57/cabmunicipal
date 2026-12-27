@@ -10,12 +10,18 @@ export const AREAS: { slug: string; name: string; type: AreaType; parent?: strin
   { slug: "cabarrus-county", name: "Cabarrus County", type: "COUNTY", parent: "charlotte-region" },
   { slug: "harrisburg", name: "Harrisburg", type: "TOWN", parent: "cabarrus-county" },
   { slug: "concord", name: "Concord", type: "TOWN", parent: "cabarrus-county" },
+  { slug: "kannapolis", name: "Kannapolis", type: "TOWN", parent: "cabarrus-county" },
+  { slug: "mount-pleasant", name: "Mount Pleasant", type: "TOWN", parent: "cabarrus-county" },
+  { slug: "midland", name: "Midland", type: "TOWN", parent: "cabarrus-county" },
 ];
 
 export const ORGANIZATIONS: { slug: string; name: string; type: OrganizationType; website: string; area: string }[] = [
   { slug: "town-of-harrisburg", name: "Town of Harrisburg", type: "MUNICIPALITY", website: "https://www.harrisburgnc.gov/", area: "harrisburg" },
   { slug: "cabarrus-county", name: "Cabarrus County", type: "COUNTY", website: "https://www.cabarruscounty.us/", area: "cabarrus-county" },
   { slug: "city-of-concord", name: "City of Concord", type: "MUNICIPALITY", website: "https://concordnc.gov/", area: "concord" },
+  { slug: "city-of-kannapolis", name: "City of Kannapolis", type: "MUNICIPALITY", website: "https://www.kannapolisnc.gov/", area: "kannapolis" },
+  { slug: "town-of-mount-pleasant", name: "Town of Mount Pleasant", type: "MUNICIPALITY", website: "https://mtpleasantnc.gov/", area: "mount-pleasant" },
+  { slug: "town-of-midland", name: "Town of Midland", type: "MUNICIPALITY", website: "https://www.midlandnc.us/", area: "midland" },
 ];
 
 const VERIFIED = "2026-12-15";
@@ -245,5 +251,77 @@ export const SOURCES: RegistrySource[] = [
     adapterKey: "youtube-api", adapterConfig: { channelId: "UCFQKREXWugU-5Ev5aUj6a7g", meetingBody: "CITY_COUNCIL", meetingPattern: "council" },
     accessNotes: "Official channel youtube.com/@ConcordNC1 (named on the city's Council meeting calendar entries as where meetings are live-streamed). Read with the YouTube Data API v3; videos are linked, never downloaded.",
     accessVerifiedAt: "2026-12-22",
+  },
+  {
+    slug: "kannapolis-civicclerk", name: "Kannapolis agenda packets (CivicClerk portal)", org: "city-of-kannapolis",
+    url: "https://kannapolisnc.portal.civicclerk.com/",
+    category: "AGENDAS_MINUTES", method: "API", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["kannapolis"],
+    adapterKey: "civicclerk",
+    adapterConfig: {
+      apiBase: "https://kannapolisnc.api.civicclerk.com/v1", maxAgeDays: 120, aheadDays: 45, maxNewPerRun: 4, includePackets: true, labelPrefix: "Kannapolis",
+      categories: { "city council": "CITY_COUNCIL", "planning & zoning commission": "PLANNING_BOARD", "board of adjustment": "BOARD_OF_ADJUSTMENT" },
+    },
+    accessNotes: "Verified 2026-12-27 from a Vercel Sandbox: the city's Meetings, Agendas & Minutes page (kannapolisnc.gov/agendas) embeds this CivicClerk portal; its public read-only API answers 200 and robots.txt allows all agents except named AI-training crawlers (we read and cite, never train). Kannapolis publishes only the Agenda Packet for each meeting (City Council, Planning & Zoning Commission, Board of Adjustment), so packets are stored. Older records (before 2023) are on NovusAgenda and are not read.",
+    accessVerifiedAt: "2026-12-27",
+  },
+  {
+    slug: "kannapolis-pz-minutes", name: "Kannapolis Planning & Zoning Commission minutes", org: "city-of-kannapolis",
+    url: "https://www.kannapolisnc.gov/Government-Departments/Planning/Planning-Zoning-Commission-Board-of-Adjustment",
+    category: "PLANNING_ZONING", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["kannapolis"],
+    adapterKey: "link-list",
+    adapterConfig: { linkPattern: "/Planning%20Commission/Minutes/.*\\.pdf", kind: "MINUTES", maxAgeDays: 150, dropParams: ["ver"], maxNewPerRun: 4 },
+    accessNotes: "Verified 2026-12-27: kannapolisnc.gov (DNN) answers 200 to the monitor; robots.txt disallows only DNN system paths. The commission page links monthly minutes PDFs (named by month, so they are not tied to a meeting date). Agenda packets come from the CivicClerk source.",
+    accessVerifiedAt: "2026-12-27",
+  },
+  {
+    slug: "kannapolis-youtube", name: "Kannapolis City Council meeting videos (YouTube playlist)", org: "city-of-kannapolis",
+    url: "https://www.youtube.com/playlist?list=PLVO_mqWw3g38u7X_oE4-9k0F2BN05dEaX",
+    category: "MEETING_VIDEO", method: "API", intervalMinutes: 360, reliability: "OFFICIAL_PRIMARY", areas: ["kannapolis"],
+    adapterKey: "youtube-api", adapterConfig: { playlistId: "PLVO_mqWw3g38u7X_oE4-9k0F2BN05dEaX", meetingBody: "CITY_COUNCIL", meetingPattern: "council" },
+    accessNotes: "The City Council page (kannapolisnc.gov/citycouncil) links this playlist as \"previous recordings of Council meetings\". Read with the YouTube Data API v3; videos are linked, never downloaded.",
+    accessVerifiedAt: "2026-12-27",
+  },
+  {
+    slug: "mount-pleasant-board", name: "Mount Pleasant Board of Commissioners agendas & minutes", org: "town-of-mount-pleasant",
+    url: "https://mtpleasantnc.gov/Government/Board-of-Commissioners/Agenda-Minutes",
+    category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 720, reliability: "OFFICIAL_PRIMARY", areas: ["mount-pleasant"],
+    adapterKey: "link-list",
+    adapterConfig: {
+      linkPattern: "(LinkClick\\.aspx\\?fileticket=|/Portals/0/.*\\.pdf)", kind: "AGENDA", kindRules: [{ pattern: "minute", kind: "MINUTES" }],
+      excludePattern: "packet", meetingBody: "TOWN_COUNCIL", meetingLabel: "Mount Pleasant Board of Commissioners", maxAgeDays: 120, dropParams: ["ver"], maxNewPerRun: 4,
+    },
+    accessNotes: "Verified 2026-12-27 from a Vercel Sandbox: mtpleasantnc.gov (DNN) answers 200; robots.txt disallows only DNN system paths. The page lists agenda and minutes PDFs named by meeting date. Agenda packets are skipped (large staff material). No town video channel was found.",
+    accessVerifiedAt: "2026-12-27",
+  },
+  {
+    slug: "mount-pleasant-planning", name: "Mount Pleasant Planning & Zoning agendas & minutes", org: "town-of-mount-pleasant",
+    url: "https://mtpleasantnc.gov/Government/Planning-Economic-Development/Agendas-Minutes",
+    category: "PLANNING_ZONING", method: "HTML_LIST", intervalMinutes: 1440, reliability: "OFFICIAL_PRIMARY", areas: ["mount-pleasant"],
+    adapterKey: "link-list",
+    adapterConfig: {
+      linkPattern: "(LinkClick\\.aspx\\?fileticket=|/Portals/0/.*\\.pdf)", kind: "AGENDA", kindRules: [{ pattern: "minute", kind: "MINUTES" }],
+      excludePattern: "no p&z meeting", meetingBody: "PLANNING_BOARD", meetingLabel: "Mount Pleasant Planning & Zoning Board", maxAgeDays: 150, dropParams: ["ver"], maxNewPerRun: 4,
+    },
+    accessNotes: "Verified 2026-12-27: same DNN site as the Board page. Lists P&Z agendas (some only as a packet) and minutes; \"No P&Z Meeting\" notices are skipped.",
+    accessVerifiedAt: "2026-12-27",
+  },
+  {
+    slug: "midland-documents", name: "Midland Town Council and Planning & Zoning agendas & minutes", org: "town-of-midland",
+    url: "https://www.midlandnc.us/departments/government_documents/town_archives.php",
+    category: "AGENDAS_MINUTES", method: "HTML_LIST", intervalMinutes: 720, reliability: "OFFICIAL_PRIMARY", areas: ["midland"],
+    adapterKey: "link-list",
+    adapterConfig: {
+      linkPattern: "\\.pdf", kind: "AGENDA", excludePattern: "agenda book", maxAgeDays: 120, dropParams: ["t"], maxNewPerRun: 4,
+      sections: [
+        { heading: "^Town Council Agendas", kind: "AGENDA", body: "TOWN_COUNCIL", label: "Midland Town Council" },
+        { heading: "^Town Council Minutes", kind: "MINUTES", body: "TOWN_COUNCIL", label: "Midland Town Council" },
+        { heading: "^Planning & Zoning Agendas", kind: "AGENDA", body: "PLANNING_BOARD", label: "Midland Planning & Zoning Board" },
+        { heading: "^Planning & Zoning Minutes", kind: "MINUTES", body: "PLANNING_BOARD", label: "Midland Planning & Zoning Board" },
+        { heading: "^Board of Adjustment Agendas", kind: "AGENDA", body: "BOARD_OF_ADJUSTMENT", label: "Midland Board of Adjustment" },
+        { heading: "^Board of Adjustment Minutes", kind: "MINUTES", body: "BOARD_OF_ADJUSTMENT", label: "Midland Board of Adjustment" },
+      ],
+    },
+    accessNotes: "Verified 2026-12-27 from a Vercel Sandbox: midlandnc.us (Revize) answers 200; its robots.txt redirects to a missing file, so nothing is disallowed. One page (about 1 MB) lists every board's agendas and minutes under headings; only files dated in the last 120 days are taken, and agenda books (packets) are skipped. No town video channel was found.",
+    accessVerifiedAt: "2026-12-27",
   },
 ];

@@ -159,11 +159,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           ) : null}
         </div>
       </Panel>
-      <Panel title="City of Concord in the briefing">
+      <Panel title="Other Cabarrus cities in the briefing">
         <form action={saveConcordScope} className="space-y-2 text-sm">
-          <p className="text-xs text-ink-700">Concord items appear in their own section after Harrisburg and county items, capped at 15 a day. All of them stay in the Intelligence Feed either way.</p>
-          <label className="flex items-center gap-2"><input type="radio" name="scope" value="all" defaultChecked={concordScope === "all"} /> All Concord developments</label>
-          <label className="flex items-center gap-2"><input type="radio" name="scope" value="relevant" defaultChecked={concordScope === "relevant"} /> Only Concord items that mention or affect Harrisburg or Cabarrus County</label>
+          <p className="text-xs text-ink-700">Concord, Kannapolis, Mount Pleasant and Midland items each appear in their own section after Harrisburg and county items (Concord capped at 15 a day, the other three at 15 together). All of them stay in the Intelligence Feed either way.</p>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="all" defaultChecked={concordScope === "all"} /> All developments from these cities</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="relevant" defaultChecked={concordScope === "relevant"} /> Only items that mention or affect Harrisburg or Cabarrus County</label>
           <SubmitButton pendingText="Saving…" className="rounded border border-ink-950 px-3 py-1.5 text-ink-950">Save</SubmitButton>
         </form>
       </Panel>

@@ -6,13 +6,13 @@ describe("source registry", () => {
     expect(new Set(SOURCES.map((s) => s.slug)).size).toBe(SOURCES.length);
   });
   it("uses official https URLs: the two government domains or their official channels", () => {
-    const official = ["www.harrisburgnc.gov", "www.cabarruscounty.us", "frontdoor.cabarrus.cablecast.tv", "docs.cabarruscounty.us", "harrisburgnc.portal.civicclerk.com", "data.cabarruscounty.us", "concordnc.gov", "apps.concordnc.gov"];
-    const channels = ["UC12VKyPPNvwXAFqkMxF2Rgw", "UCllL871fs62DOe46YTXER5A", "UCFQKREXWugU-5Ev5aUj6a7g"]; // linked from the official sites
+    const official = ["www.harrisburgnc.gov", "www.cabarruscounty.us", "frontdoor.cabarrus.cablecast.tv", "docs.cabarruscounty.us", "harrisburgnc.portal.civicclerk.com", "data.cabarruscounty.us", "concordnc.gov", "apps.concordnc.gov", "kannapolisnc.portal.civicclerk.com", "www.kannapolisnc.gov", "mtpleasantnc.gov", "www.midlandnc.us"];
+    const channels = ["UC12VKyPPNvwXAFqkMxF2Rgw", "UCllL871fs62DOe46YTXER5A", "UCFQKREXWugU-5Ev5aUj6a7g", "PLVO_mqWw3g38u7X_oE4-9k0F2BN05dEaX"]; // linked from the official sites
     for (const s of SOURCES) {
       const u = new URL(s.url);
       expect(u.protocol).toBe("https:");
       if (s.method === "EMAIL_SUBSCRIPTION") expect(u.host).toBe("mail.google.com");
-      else if (u.host === "www.youtube.com") expect(channels).toContain(u.pathname.split("/").pop());
+      else if (u.host === "www.youtube.com") expect(channels).toContain(u.searchParams.get("list") ?? u.pathname.split("/").pop());
       else expect(official).toContain(u.host);
     }
   });

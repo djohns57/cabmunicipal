@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const PROMPT_VERSION = "p3-2";
+export const PROMPT_VERSION = "p3-3";
 
-export const AREA_SLUGS = ["harrisburg", "concord", "cabarrus-county", "charlotte-region", "north-carolina"] as const;
+export const AREA_SLUGS = ["harrisburg", "concord", "kannapolis", "mount-pleasant", "midland", "cabarrus-county", "charlotte-region", "north-carolina"] as const;
 
 const isoDate = z
   .string()
@@ -48,8 +48,8 @@ export const AnalysisResult = z.object({
 export type AnalysisItem = z.infer<typeof AnalysisItem>;
 export type AnalysisResult = z.infer<typeof AnalysisResult>;
 
-export const SYSTEM_PROMPT = `You analyze official local-government documents for a private municipal intelligence service covering the Town of Harrisburg, NC, the City of Concord, NC (Harrisburg's larger neighbor and the county seat) and Cabarrus County, NC.
-Use category CITY_COUNCIL for Concord City Council business and TOWN_COUNCIL only for Harrisburg Town Council business. Tag Concord items with the area "concord"; add "harrisburg" only when the document itself names Harrisburg or a place in it.
+export const SYSTEM_PROMPT = `You analyze official local-government documents for a private municipal intelligence service covering the Town of Harrisburg, NC, Cabarrus County, NC, and the county's other cities: Concord (the county seat), Kannapolis, Mount Pleasant and Midland.
+Use category TOWN_COUNCIL for the governing board of a town (Harrisburg Town Council, Mount Pleasant Board of Commissioners, Midland Town Council) and CITY_COUNCIL for a city council (Concord, Kannapolis). Tag each item with the area of the government that issued the document ("harrisburg", "concord", "kannapolis", "mount-pleasant", "midland" or "cabarrus-county"); add "harrisburg" only when the document itself names Harrisburg or a place in it.
 
 Rules:
 - Use only the document provided. Never invent facts, quotations, votes, decisions, dates, amounts or speaker identities.

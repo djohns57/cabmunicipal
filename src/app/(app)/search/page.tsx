@@ -5,7 +5,7 @@ import { EmptyState, PageHeader, Panel } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatEastern } from "@/lib/time/eastern";
-import { BODY_LABEL } from "@/lib/meetings/labels";
+import { bodyLabel } from "@/lib/meetings/labels";
 import { formatTimestamp } from "@/lib/transcripts/segments";
 import { snippet } from "@/lib/search/snippet";
 import { PlaceTabs } from "@/components/place-tabs";
@@ -37,8 +37,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           include: { source: { select: { name: true } }, latestVersion: { select: { extractedText: true } } },
         }),
         // Transcript passages, with their meeting and timestamp.
-        db.$queryRaw<{ meetingId: string; title: string; startsAt: Date; body: string; text: string; start: number; timed: boolean }[]>`
-          SELECT t."meetingId", m.title, m."startsAt", m.body::text AS body, seg->>'text' AS text, (seg->>'start')::float AS start, t.model <> 'imported-text' AS timed
+        db.$queryRaw<{ meetingId: string; title: string; startsAt: Date; body: string; org: string; text: string; start: number; timed: boolean }[]>`
+          SELECT t."meetingId", o.slug AS org, m.title, m."startsAt", m.body::text AS body, seg->>'text' AS text, (seg->>'start')::float AS start, t.model <> 'imported-text' AS timed
           FROM "Transcript" t JOIN "Meeting" m ON m.id = t."meetingId" JOIN "Organization" o ON o.id = m."organizationId", jsonb_array_elements(t.segments) seg
           WHERE t.status = 'COMPLETE' AND NOT m."isTest" AND seg->>'text' ILIKE ${like} AND (${orgSlug}::text IS NULL OR o.slug = ${orgSlug})
           ORDER BY m."startsAt" DESC, (seg->>'start')::float ASC LIMIT 40`,
@@ -46,7 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           where: { OR: [{ title: term }, { sourceExcerpt: term }, { outcomeEvidence: term }], meeting: { isTest: false, ...meetingWhere(place) } },
           orderBy: { meeting: { startsAt: "desc" } },
           take: 30,
-          include: { meeting: { select: { id: true, body: true, startsAt: true } } },
+          include: { meeting: { select: { id: true, body: true, startsAt: true, organization: { select: { slug: true } } } } },
         }),
       ])
     : [[], [], [], []];
@@ -75,7 +75,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 {agenda.map((a) => (
                   <li key={a.id}>
                     <Link className="font-medium hover:underline" href={`/meetings/${a.meeting.id}`}>{a.title}</Link>
-                    <span className="block text-xs text-ink-400">{BODY_LABEL[a.meeting.body]} · {formatEastern(a.meeting.startsAt, { timeStyle: undefined, dateStyle: "medium" })}</span>
+                    <span className="block text-xs text-ink-400">{bodyLabel(a.meeting.body, a.meeting.organization.slug)} · {formatEastern(a.meeting.startsAt, { timeStyle: undefined, dateStyle: "medium" })}</span>
                   </li>
                 ))}
               </ul>
@@ -88,7 +88,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   <li key={i}>
                     <Link className="hover:underline" href={`/meetings/${g.meetingId}${g.timed ? `#t${Math.floor(g.start)}` : ""}`}>“{snippet(g.text, q)}”</Link>
                     <span className="block text-xs text-ink-400">
-                      {BODY_LABEL[g.body as keyof typeof BODY_LABEL] ?? g.body} · {formatEastern(g.startsAt, { timeStyle: undefined, dateStyle: "medium" })}{g.timed ? ` · at ${formatTimestamp(g.start)}` : ""} · not an official record
+                      {bodyLabel(g.body, g.org)} · {formatEastern(g.startsAt, { timeStyle: undefined, dateStyle: "medium" })}{g.timed ? ` · at ${formatTimestamp(g.start)}` : ""} · not an official record
                     </span>
                   </li>
                 ))}

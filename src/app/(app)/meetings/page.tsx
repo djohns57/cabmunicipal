@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { PlaceTabs } from "@/components/place-tabs";
 import { meetingWhere } from "@/lib/places";
 import { currentPlace } from "@/lib/places-server";
-import { BODY_LABEL } from "@/lib/meetings/labels";
+import { bodyLabel } from "@/lib/meetings/labels";
 import { NAV } from "@/lib/nav";
 import { formatEastern } from "@/lib/time/eastern";
 import { shareLinks } from "@/lib/transcripts/share-links";
@@ -26,7 +26,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
       orderBy: { startsAt: "desc" },
       take: 100,
       include: {
-        organization: { select: { name: true } },
+        organization: { select: { name: true, slug: true } },
         _count: { select: { documents: true, agendaItems: true, transcripts: { where: { status: "COMPLETE" } } } },
       },
     }),
@@ -104,7 +104,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
             <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3">
               <div>
                 <Link href={`/meetings/${m.id}`} className="font-medium text-ink-950 hover:underline">
-                  {BODY_LABEL[m.body]}
+                  {bodyLabel(m.body, m.organization.slug)}
                 </Link>
                 <span className="ml-2 text-sm text-ink-700">{m.title}</span>
               </div>

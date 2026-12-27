@@ -54,11 +54,12 @@ export function parsePlaylist(res: PlaylistResponse, opts: { meetingBody?: Meeti
 
 export const youtubeAdapter: SourceAdapter = {
   key: "youtube-api",
-  description: "YouTube Data API v3: latest uploads of an official channel (needs YOUTUBE_API_KEY).",
+  description: "YouTube Data API v3: latest uploads of an official channel or meetings playlist (needs YOUTUBE_API_KEY).",
   async discover({ fetcher, config }) {
     const key = process.env.YOUTUBE_API_KEY;
     if (!key) throw new SourceAccessError("FAILED", "YOUTUBE_API_KEY is not set, so this channel is not checked. Add a YouTube Data API key in Vercel environment variables.");
-    const playlist = uploadsPlaylist(str(config, "channelId"));
+    // A city may name a meetings playlist instead of its whole channel (Kannapolis).
+    const playlist = typeof config.playlistId === "string" && /^PL[\w-]{10,}$/.test(config.playlistId) ? config.playlistId : uploadsPlaylist(str(config, "channelId"));
     const url = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=25&playlistId=${playlist}&key=${encodeURIComponent(key)}`;
     let res;
     try {

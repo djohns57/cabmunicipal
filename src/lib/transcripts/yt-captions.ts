@@ -95,8 +95,8 @@ export async function runYoutubeCaptions(now = new Date()): Promise<YtCaptionsRe
     take: 30,
     select: { id: true, videoUrl: true, organization: { select: { slug: true } } },
   });
-  // Harrisburg first, then the county, then Concord; newest first within each.
-  const rank = (slug: string) => (slug === "town-of-harrisburg" ? 0 : slug === "cabarrus-county" ? 1 : 2);
+  // Harrisburg first, then the county, then Concord, then the other cities; newest first within each.
+  const rank = (slug: string) => (slug === "town-of-harrisburg" ? 0 : slug === "cabarrus-county" ? 1 : slug === "city-of-concord" ? 2 : 3);
   meetings.sort((a, b) => rank(a.organization.slug) - rank(b.organization.slug));
 
   for (const m of meetings) {

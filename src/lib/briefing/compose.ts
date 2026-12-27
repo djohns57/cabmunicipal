@@ -13,8 +13,8 @@ export type BriefingEntry = {
   sourceUrl: string | null;
   /** e.g. "Meeting Dec 21, 2026 · Published Dec 8, 2026" (see itemDates). */
   dates?: string;
-  /** Concord items get their own section after Harrisburg and county items. */
-  jurisdiction?: "concord";
+  /** Items from other Cabarrus cities (e.g. "City of Concord") get a section per city after Harrisburg and county items. */
+  jurisdiction?: string;
   isTest: boolean;
 };
 export type UpcomingEntry = { when: string; headline: string };
@@ -34,13 +34,20 @@ export type BriefingInput = {
   votes?: VoteEntry[];
 };
 
-const local = (e: BriefingEntry) => e.jurisdiction !== "concord";
-const SECTIONS = [
+const local = (e: BriefingEntry) => !e.jurisdiction;
+type Section = { key: string; title: string; match: (e: BriefingEntry) => boolean };
+const LOCAL_SECTIONS: Section[] = [
   { key: "priority", title: "Priority developments", match: (e: BriefingEntry) => local(e) && (e.priority === "CRITICAL" || e.priority === "HIGH") },
   { key: "routine", title: "Other developments", match: (e: BriefingEntry) => local(e) && e.priority === "ROUTINE" },
   { key: "minor", title: "Minor items", match: (e: BriefingEntry) => local(e) && e.priority === "LOW" },
-  { key: "concord", title: "City of Concord", match: (e: BriefingEntry) => !local(e) },
 ];
+/** Section key for another city: "concord" kept for City of Concord (earlier briefings use it). */
+const cityKey = (j: string) => (j === "City of Concord" ? "concord" : `city:${j.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+/** Harrisburg and county sections, then one section per other city in the order the items arrive. */
+function sectionsFor(items: BriefingEntry[]): Section[] {
+  const cities = [...new Set(items.map((e) => e.jurisdiction).filter((j): j is string => !!j))];
+  return [...LOCAL_SECTIONS, ...cities.map((j) => ({ key: cityKey(j), title: j, match: (e: BriefingEntry) => e.jurisdiction === j }))];
+}
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const EVIDENCE: Record<string, string> = {
@@ -48,7 +55,7 @@ const EVIDENCE: Record<string, string> = {
 };
 
 export function sectionFor(e: BriefingEntry): string {
-  return SECTIONS.find((s) => s.match(e))!.key;
+  return e.jurisdiction ? cityKey(e.jurisdiction) : LOCAL_SECTIONS.find((s) => s.match(e))!.key;
 }
 
 export function validateBriefing(input: BriefingInput): string[] {
@@ -91,7 +98,7 @@ export function composeBriefing(input: BriefingInput): { subject: string; html: 
     html.push(`<p>No new developments were found in the sources that could be checked since the last briefing.</p>`);
     text.push("No new developments were found in the sources that could be checked since the last briefing.", "");
   }
-  for (const s of SECTIONS) {
+  for (const s of sectionsFor(input.items)) {
     const list = input.items.filter(s.match);
     if (!list.length) continue;
     html.push(`<h2 style="font-size:17px;border-bottom:1px solid #ddd">${s.title}</h2>`);
